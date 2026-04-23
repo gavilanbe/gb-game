@@ -1142,7 +1142,7 @@ TTTTTTTTTTPPTTTTTTTTTTTT"""
 MAP_HOME_INTERIOR = """\
 ########################
 #______________________#
-#__BB__________________#
+#__BB_______________O__#
 #__BC__________________#
 #______________________#
 #__________rrrrr_______#
@@ -1234,6 +1234,7 @@ TILE_DEF = {
     'C': ('bed_bot',    False, None),
     'X': ('stairs',     True,  'stairs'),
     'R': ('shelf',      False, None),
+    'O': ('tv',         False, 'pc'),
     ' ': ('grass',      False, None),
 }
 
@@ -1430,10 +1431,11 @@ class State:
         self.map_id  = 'home'
         self.x, self.y = 6, 8
         self.facing = 'down'
-        self.team = []                     # list[Beast], máx 6
-        self.bag  = {'cepo': 3, 'pocion': 2}  # item_key -> cantidad
-        self.badges = []                   # lista de insignias obtenidas
-        self.flags = set()                 # banderas de historia
+        self.team = []                        # list[Beast], máx 6
+        self.box  = []                        # caja de almacenamiento (ilimitada)
+        self.bag  = {'cepo': 3, 'pocion': 2}
+        self.badges = []
+        self.flags = set()
         self.steps = 0
         self.money = 200
 
@@ -1444,6 +1446,7 @@ class State:
             'map_id': self.map_id,
             'x': self.x, 'y': self.y, 'facing': self.facing,
             'team': [b.to_dict() for b in self.team],
+            'box':  [b.to_dict() for b in self.box],
             'bag': self.bag,
             'badges': self.badges,
             'flags': list(self.flags),
@@ -1457,6 +1460,7 @@ class State:
         self.x, self.y = d['x'], d['y']
         self.facing = d['facing']
         self.team = [Beast.from_dict(b) for b in d['team']]
+        self.box  = [Beast.from_dict(b) for b in d.get('box', [])]
         self.bag = d.get('bag', {})
         self.badges = d.get('badges', [])
         self.flags = set(d['flags'])
@@ -1641,6 +1645,8 @@ def render_overworld(buf, state, gm, anim_frame):
                 put_tile(buf, vx, vy, 'stairs')
             elif ch == 'R':
                 put_tile(buf, vx, vy, 'shelf')
+            elif ch == 'O':
+                put_tile(buf, vx, vy, 'tv')
 
     # NPCs
     for n in gm.npcs:
@@ -2052,6 +2058,124 @@ class TeamDetail:
         put_text(buf, 6, SH - 10, 'B: VOLVER')
 
 
+class BoxMenu:
+    """PC/caja: mover fámulos entre equipo y almacén.
+
+    Controles: UP/DOWN cursor. LEFT/RIGHT alterna panel (equipo/caja).
+    A: selecciona origen. A de nuevo: mueve al otro panel. B: cancela.
+    Restricción: el equipo no puede quedar vacío y no puede exceder 6.
+    """
+
+    def __init__(self, state):
+        self.state = state
+        self.side = 0         # 0 = equipo, 1 = caja
+        self.idx = [0, 0]     # cursor en cada panel
+        self.selected = None  # (side, idx) seleccionado para mover
+        self.msg = None
+        self.scroll = 0       # scroll de la caja si crece
+
+    def _lists(self):
+        return (self.state.team, self.state.box)
+
+    def tick(self, key):
+        if self.msg:
+            self.msg.tick(key)
+            if self.msg.done: self.msg = None
+            return False
+        teams = self._lists()
+        cur_list = teams[self.side]
+        if key == 'UP':
+            if cur_list:
+                self.idx[self.side] = (self.idx[self.side] - 1) % len(cur_list)
+                play_sfx('cursor')
+        elif key == 'DOWN':
+            if cur_list:
+                self.idx[self.side] = (self.idx[self.side] + 1) % len(cur_list)
+                play_sfx('cursor')
+        elif key in ('LEFT', 'RIGHT'):
+            self.side = 1 - self.side
+            play_sfx('cursor')
+        elif key == 'A':
+            if self.selected is None:
+                # marcar origen
+                if cur_list:
+                    self.selected = (self.side, self.idx[self.side])
+                    play_sfx('confirm')
+            else:
+                # completar movimiento: del selected al panel contrario al origen
+                src_side, src_idx = self.selected
+                src = self._lists()[src_side]
+                if src_side == self.side:
+                    # mismo panel: cancelar selección si toca otra pos
+                    if self.idx[self.side] == src_idx:
+                        self.selected = None
+                        play_sfx('cancel')
+                    else:
+                        self.selected = (self.side, self.idx[self.side])
+                        play_sfx('confirm')
+                else:
+                    self._move(src_side, src_idx)
+        elif key == 'B':
+            if self.selected is not None:
+                self.selected = None
+                play_sfx('cancel')
+            else:
+                play_sfx('cancel')
+                return True
+        return False
+
+    def _move(self, src_side, src_idx):
+        team, box = self.state.team, self.state.box
+        src = (team, box)[src_side]
+        dst = (team, box)[1 - src_side]
+        beast = src[src_idx]
+        if 1 - src_side == 0:  # destino equipo
+            if len(team) >= 6:
+                self.msg = Dialog(["EQUIPO LLENO (MAX 6)."])
+                self.selected = None; return
+        else:                  # destino caja
+            if len(team) <= 1 and src_side == 0:
+                self.msg = Dialog(["NO PUEDES VACIAR",
+                                   "EL EQUIPO."])
+                self.selected = None; return
+        src.pop(src_idx)
+        dst.append(beast)
+        play_sfx('confirm')
+        self.selected = None
+        # reajustar cursores
+        self.idx[src_side] = min(self.idx[src_side], max(0, len(src) - 1))
+        # volver al panel del destino para fluidez
+        self.side = 1 - src_side
+
+    def render(self, buf):
+        draw_box(buf, 2, 2, SW - 4, SH - 4, fill=0, border=3)
+        put_text(buf, 8, 4, 'PC · ALMACEN')
+        panels = [('EQUIPO', self.state.team), ('CAJA', self.state.box)]
+        col_w = (SW - 8) // 2
+        for pi, (title, lst) in enumerate(panels):
+            px = 4 + pi * col_w
+            py = 14
+            put_text(buf, px + 4, py, title)
+            # separador vertical si panel derecho
+            if pi == 1:
+                for y in range(py, SH - 14):
+                    buf[y][px] = 3
+            for i, b in enumerate(lst[:7]):
+                y = py + 10 + i * 8
+                is_cursor = (self.side == pi and self.idx[pi] == i)
+                is_sel = self.selected == (pi, i)
+                prefix = '►' if is_cursor else (' ')
+                tag = '#' if is_sel else ' '
+                put_text(buf, px + 2, y, prefix)
+                put_text(buf, px + 8, y, f'{tag}{b.name:<6}NV{b.level:>2}')
+        # pie con ayuda
+        hint = '<>PANEL A:SELEC B:SALIR' if self.selected is None else \
+               'A:MOVER AQUI  B:CANCEL'
+        put_text(buf, 6, SH - 10, hint)
+        if self.msg:
+            self.msg.render(buf)
+
+
 class BagMenu:
     """Lista de objetos. A: usar. B: volver.
     En batalla, usar CEPO dispara captura vía battle.attempt_catch()."""
@@ -2425,8 +2549,10 @@ class Battle:
                     self.queued.append(('msg',
                         f"{captured.name} ENTRA EN TU EQUIPO."))
                 else:
+                    self.state.box.append(captured)
                     self.queued.append(('msg', "EQUIPO LLENO."))
-                    self.queued.append(('msg', "SE ESCAPA AL BOSQUE."))
+                    self.queued.append(('msg',
+                        f"{captured.name} VA A LA CAJA DEL PC."))
                 self.queued.append(('end_run', None))
                 continue
             elif kind == 'foe_turn_after_item':
@@ -2686,6 +2812,13 @@ class Game:
         # cartel?
         if (tx, ty) in self.gm.signs:
             self.dialog = Dialog(self._fmt(self.gm.signs[(tx, ty)]).split('\n'))
+            return
+        # tile interactivo (p.ej. PC)
+        special = self.gm.special(tx, ty)
+        if special == 'pc':
+            play_sfx('menu')
+            self.main_menu = MainMenu(self.state)
+            self.main_menu.sub = BoxMenu(self.state)
             return
 
     def _fmt(self, s):
