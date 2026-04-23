@@ -393,231 +393,235 @@ def _sp(s):
     return out
 
 # Cabeza con gorra, cuerpo, caminar alterna piernas
+# Diseño con silueta clara y alto contraste:
+#   `#` = 3 (más oscuro, contornos)
+#   `o` = 2 (oscuro, relleno)
+#   `.` ya no se usa para detalles (apenas se distingue del fondo)
 PLAYER = {
     ('down', 0): _sp("""
-xxxxx####xxxxxxx
-xxxx######xxxxxx
-xxxx######xxxxxx
-xxx#......#xxxxx
-xxx#.oo.oo#xxxxx
-xxx#......#xxxxx
-xxx##....##xxxxx
-xx##.####.##xxxx
-x##..####..##xxx
-x#...####...#xxx
-x##..####..##xxx
-xx####..####xxxx
-xxx##xxxx##xxxxx
-xxx##xxxx##xxxxx
-xx###xxxx###xxxx
-x###xxxxxx###xxx
+xxxxx######xxxxx
+xxxx########xxxx
+xxx##oooooo##xxx
+xxx#oo####oo#xxx
+xx##oo#oo#oo##xx
+xx##oooooooo##xx
+xxx##oooooo##xxx
+xx####oooo####xx
+x##oooooooooo##x
+x#oo########oo#x
+x#oo########oo#x
+x##oo######oo##x
+xx##oo####oo##xx
+xxx####xx####xxx
+xxx##oo##oo##xxx
+xxx####xx####xxx
 """),
     ('down', 1): _sp("""
-xxxxx####xxxxxxx
-xxxx######xxxxxx
-xxxx######xxxxxx
-xxx#......#xxxxx
-xxx#.oo.oo#xxxxx
-xxx#......#xxxxx
-xxx##....##xxxxx
-xx##.####.##xxxx
-x##..####..##xxx
-x#...####...#xxx
-x##..####..##xxx
-xx####..####xxxx
-xxx##xxxx##xxxxx
-xx###xxxx###xxxx
-x###xxxxxx###xxx
-xx##xxxxxxxx##xx
+xxxxx######xxxxx
+xxxx########xxxx
+xxx##oooooo##xxx
+xxx#oo####oo#xxx
+xx##oo#oo#oo##xx
+xx##oooooooo##xx
+xxx##oooooo##xxx
+xx####oooo####xx
+x##oooooooooo##x
+x#oo########oo#x
+x#oo########oo#x
+x##oo######oo##x
+xx##oo####oo##xx
+xxx##oo##oo##xxx
+xxx####xx####xxx
+xxx##xxxxxx##xxx
 """),
     ('up', 0): _sp("""
-xxxxx####xxxxxxx
-xxxx######xxxxxx
-xxxx######xxxxxx
-xxx########xxxxx
-xxx########xxxxx
-xxx########xxxxx
-xxx########xxxxx
-xx##########xxxx
-x############xxx
-x#####..#####xxx
-x############xxx
-xx####..####xxxx
-xxx##xxxx##xxxxx
-xxx##xxxx##xxxxx
-xx###xxxx###xxxx
-x###xxxxxx###xxx
+xxxxx######xxxxx
+xxxx########xxxx
+xxx##oooooo##xxx
+xxx##oooooo##xxx
+xx##oooooooo##xx
+xx##oooooooo##xx
+xxx##oooooo##xxx
+xx####oooo####xx
+x##oooooooooo##x
+x#oo########oo#x
+x#oo########oo#x
+x##oo######oo##x
+xx##oo####oo##xx
+xxx####xx####xxx
+xxx##oo##oo##xxx
+xxx####xx####xxx
 """),
     ('up', 1): _sp("""
-xxxxx####xxxxxxx
-xxxx######xxxxxx
-xxxx######xxxxxx
-xxx########xxxxx
-xxx########xxxxx
-xxx########xxxxx
-xxx########xxxxx
-xx##########xxxx
-x############xxx
-x#####..#####xxx
-x############xxx
-xx####..####xxxx
-xxx##xxxx##xxxxx
-xx###xxxx###xxxx
-x###xxxxxx###xxx
-xx##xxxxxxxx##xx
+xxxxx######xxxxx
+xxxx########xxxx
+xxx##oooooo##xxx
+xxx##oooooo##xxx
+xx##oooooooo##xx
+xx##oooooooo##xx
+xxx##oooooo##xxx
+xx####oooo####xx
+x##oooooooooo##x
+x#oo########oo#x
+x#oo########oo#x
+x##oo######oo##x
+xx##oo####oo##xx
+xxx##oo##oo##xxx
+xxx####xx####xxx
+xxx##xxxxxx##xxx
 """),
     ('left', 0): _sp("""
-xxxxx####xxxxxxx
-xxxx######xxxxxx
-xxxx######xxxxxx
-xxx#......xxxxxx
-xxx#.oo...xxxxxx
-xxx#......xxxxxx
-xxx##....#xxxxxx
-xx##.####.##xxxx
-xx#..####..#xxxx
-xx#..####..#xxxx
-xx#..####..#xxxx
-xxx####..###xxxx
-xxx#####.##xxxxx
-xxxx####.##xxxxx
-xxxx###..###xxxx
-xxx####xxx###xxx
+xxxxx######xxxxx
+xxxx########xxxx
+xxx##oooooo#xxxx
+xxx#oo##oo##xxxx
+xxx#oo##oo##xxxx
+xxx#oooooo##xxxx
+xxx##oooo##xxxxx
+xx####oooo####xx
+x##oooooooooo##x
+x#oo########oo#x
+x#oo########oo#x
+xx##oo####oo###x
+xxx####oo####xxx
+xxxx####oo###xxx
+xxx##oo##oo##xxx
+xxx####xx####xxx
 """),
     ('left', 1): _sp("""
-xxxxx####xxxxxxx
-xxxx######xxxxxx
-xxxx######xxxxxx
-xxx#......xxxxxx
-xxx#.oo...xxxxxx
-xxx#......xxxxxx
-xxx##....#xxxxxx
-xx##.####.##xxxx
-xx#..####..#xxxx
-xx#..####..#xxxx
-xx#..####..#xxxx
-xxx####..###xxxx
-xxxx####.##xxxxx
-xxxx####..##xxxx
-xxx####xxx###xxx
+xxxxx######xxxxx
+xxxx########xxxx
+xxx##oooooo#xxxx
+xxx#oo##oo##xxxx
+xxx#oo##oo##xxxx
+xxx#oooooo##xxxx
+xxx##oooo##xxxxx
+xx####oooo####xx
+x##oooooooooo##x
+x#oo########oo#x
+x#oo########oo#x
+xx##oo####oo###x
+xxx####oo####xxx
+xxxx##oo##oo##xx
+xxx####xx####xxx
 xxx##xxxxxx##xxx
 """),
     ('right', 0): _sp("""
-xxxxx####xxxxxxx
-xxxx######xxxxxx
-xxxx######xxxxxx
-xxxxxx......#xxx
-xxxxxx...oo.#xxx
-xxxxxx......#xxx
-xxxxxx#....##xxx
-xx##.####.##xxxx
-xx#..####..#xxxx
-xx#..####..#xxxx
-xx#..####..#xxxx
-xxx###..####xxxx
-xxxx##.#####xxxx
-xxxx##.####xxxxx
-xxxx###..###xxxx
-xxx###xxx####xxx
+xxxxx######xxxxx
+xxxx########xxxx
+xxxx#oooooo##xxx
+xxxx##oo##oo#xxx
+xxxx##oo##oo#xxx
+xxxx##oooooo#xxx
+xxxxx##oooo##xxx
+xx####oooo####xx
+x##oooooooooo##x
+x#oo########oo#x
+x#oo########oo#x
+x###oo####oo##xx
+xxx####oo####xxx
+xxx###oo####xxxx
+xxx##oo##oo##xxx
+xxx####xx####xxx
 """),
     ('right', 1): _sp("""
-xxxxx####xxxxxxx
-xxxx######xxxxxx
-xxxx######xxxxxx
-xxxxxx......#xxx
-xxxxxx...oo.#xxx
-xxxxxx......#xxx
-xxxxxx#....##xxx
-xx##.####.##xxxx
-xx#..####..#xxxx
-xx#..####..#xxxx
-xx#..####..#xxxx
-xxx###..####xxxx
-xxxxx##.####xxxx
-xxxx##..####xxxx
-xxx###xxx####xxx
+xxxxx######xxxxx
+xxxx########xxxx
+xxxx#oooooo##xxx
+xxxx##oo##oo#xxx
+xxxx##oo##oo#xxx
+xxxx##oooooo#xxx
+xxxxx##oooo##xxx
+xx####oooo####xx
+x##oooooooooo##x
+x#oo########oo#x
+x#oo########oo#x
+x###oo####oo##xx
+xxx####oo####xxx
+xx##oo##oo####xx
+xxx####xx####xxx
 xxx##xxxxxx##xxx
 """),
 }
 
-# NPC genérico (estático, mira abajo). Pelo distinto.
+# NPC genérico (estático). Pelo + cara con ojos oscuros visibles.
 NPC_STATIC = _sp("""
-xxxx######xxxxxx
-xxx########xxxxx
-xxx########xxxxx
-xx##......##xxxx
-xx#.oo..oo.#xxxx
-xx#........#xxxx
-xx##......##xxxx
-xx##.####.##xxxx
-x##.######.##xxx
-x#..######..#xxx
-x##.######.##xxx
-xx####..####xxxx
-xxx##xxxx##xxxxx
-xxx##xxxx##xxxxx
-xx###xxxx###xxxx
-x###xxxxxx###xxx
+xxxx########xxxx
+xxx##oooooo##xxx
+xxx##oooooo##xxx
+xx##oo####oo##xx
+xx#oo######oo#xx
+xx#oo##oo##oo#xx
+xx#oooooooooo#xx
+xx##oooooooo##xx
+x####oooooo####x
+x##oooooooooo##x
+x#oo########oo#x
+x##oo######oo##x
+xx##oo####oo##xx
+xxx####xx####xxx
+xxx##oo##oo##xxx
+xxx####xx####xxx
 """)
 
-# Profesor: con bata (más blanco/claro abajo)
+# Profesor: con bata clara (interior cuerpo color 0/light).
 NPC_PROF = _sp("""
-xxxx######xxxxxx
-xxx########xxxxx
-xxx########xxxxx
-xx##......##xxxx
-xx#.oo..oo.#xxxx
-xx#...oo...#xxxx
-xx##......##xxxx
-x##.######.##xxx
-x#..#....#..#xxx
-x#..#....#..#xxx
-x##.#....#.##xxx
-xx###....###xxxx
-xxx##xxxx##xxxxx
-xxx##xxxx##xxxxx
-xx###xxxx###xxxx
-x###xxxxxx###xxx
+xxxx########xxxx
+xxx##oooooo##xxx
+xxx##oooooo##xxx
+xx##oo####oo##xx
+xx#oo##oo##oo#xx
+xx#oo######oo#xx
+xx#oooooooooo#xx
+xx##oooooooo##xx
+x####xxxxxx####x
+x##oo######oo##x
+x##oo######oo##x
+x##oo######oo##x
+xx####oooo####xx
+xxx####xx####xxx
+xxx##oo##oo##xxx
+xxx####xx####xxx
 """)
 
-# Rival: igual silueta que jugador pero color más oscuro
+# Rival: silueta similar al jugador pero gorra al revés.
 NPC_RIVAL = _sp("""
-xxxxx####xxxxxxx
-xxxx######xxxxxx
-xxxx######xxxxxx
-xxx#oooooo#xxxxx
-xxx#o##.##o#xxxx
-xxx#oooooo#xxxxx
-xxx##oooo##xxxxx
-xx##.####.##xxxx
-x##..####..##xxx
-x#...####...#xxx
-x##..####..##xxx
-xx####..####xxxx
-xxx##xxxx##xxxxx
-xxx##xxxx##xxxxx
-xx###xxxx###xxxx
-x###xxxxxx###xxx
+xxxxx######xxxxx
+xxxx########xxxx
+xxx##oooooo##xxx
+xxx##########xxx
+xx##oo####oo##xx
+xx#oo##oo##oo#xx
+xx#oooooooooo#xx
+xx####oooo####xx
+x##oooooooooo##x
+x#oo########oo#x
+x#oo########oo#x
+x##oo######oo##x
+xx##oo####oo##xx
+xxx####xx####xxx
+xxx##oo##oo##xxx
+xxx####xx####xxx
 """)
 
-# Líder HELIA · cofia con hojas, túnica larga
+# Líder HELIA · cofia con hoja arriba, túnica larga.
 NPC_LEADER = _sp("""
+xxxxxxx##xxxxxxx
 xxx########xxxxx
 xx##oooooo##xxxx
-xx#o######o#xxxx
-xx#oooooooo#xxxx
-xx##oo..oo##xxxx
-xxx#..oo..#xxxxx
-xxxx######xxxxxx
-xxx##oooo##xxxxx
 xx##oooooo##xxxx
-xx#oooooooo#xxxx
-xx#o#oooo#o#xxxx
-xx#oo####oo#xxxx
-xxx########xxxxx
-xxx##oooo##xxxxx
-xx###xxxx###xxxx
-x###xxxxxx###xxx
+xx#oo####oo##xxx
+xx#oo#oo#oo##xxx
+xx#oooooooo##xxx
+xx##oooooo###xxx
+x####oooo#####xx
+x##oooooooooo##x
+x#oo########oo#x
+x##oo######oo##x
+xx##oooooooo##xx
+xx##oooooooo##xx
+xx####oooo####xx
+xxx####xx####xxx
 """)
 
 # ============================================================
@@ -630,10 +634,10 @@ xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 xxxxxxxxxxxx##########xxxxxxxxxx
 xxxxxxxxxx##oooooooooo##xxxxxxxx
 xxxxxxxxx##oo########oo##xxxxxxx
-xxxxxxxx##oo##.####.##oo##xxxxxx
-xxxxxxxx#oo##..####..##oo#xxxxxx
-xxxxxxxx#oo##..####..##oo#xxxxxx
-xxxxxxxx##oo##.####.##oo##xxxxxx
+xxxxxxxx##oo##o####o##oo##xxxxxx
+xxxxxxxx#oo###oo##oo###oo#xxxxxx
+xxxxxxxx#oo###oo##oo###oo#xxxxxx
+xxxxxxxx##oo########oo##xxxxxxxx
 xxxxxxxxx##oooo####oooo##xxxxxxx
 xxxxxxxxxx##oooooooooo##xxxxxxxx
 xxxxxxxxxxx############xxxxxxxxx
@@ -851,8 +855,8 @@ xxxxxxx##oooooooooooooooooo##xxx
 xxxxxx##oooo############oooo##xx
 xxxxxx#oooo##oooooooooo##oooo#xx
 xxxxx##ooo####oooooo####ooo##xxx
-xxxxx#oooo#.##oooooo##.#oooo#xxx
-xxxxx#oooo#.##oooooo##.#oooo#xxx
+xxxxx#oooo###oooooooo###oooo#xxx
+xxxxx#oooo###oooooooo###oooo#xxx
 xxxxx##ooo####oooooo####ooo##xxx
 xxxxxx#oooo##oooooooooo##oooo#xx
 xxxxxx##oooooooo####oooooooo##xx
@@ -916,8 +920,8 @@ xxxxxxxxx##o########o##xxxxxxxxx
 xxxxxxxxx##############xxxxxxxxx
 xxxxxxxx##oooooooooooo##xxxxxxxx
 xxxxxxx##oo########oo##xxxxxxxxx
-xxxxxxx#oo##.####.##oo#xxxxxxxxx
-xxxxxxx#oo##.####.##oo#xxxxxxxxx
+xxxxxxx#oo###o##o###oo#xxxxxxxxx
+xxxxxxx#oo###o##o###oo#xxxxxxxxx
 xxxxxxx##oo########oo##xxxxxxxxx
 xxxxxxxx##oooooooooo##xxxxxxxxxx
 xxxxxxxxx############xxxxxxxxxxx
@@ -985,8 +989,8 @@ xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 xxxxxxxxxxx##########xxxxxxxxxxx
 xxxxxxxxx##oooooooooo##xxxxxxxxx
 xxxxxxxx##oo########oo##xxxxxxxx
-xxxxxxxx#oo##.####.##oo#xxxxxxxx
-xxxxxxxx#oo##.####.##oo#xxxxxxxx
+xxxxxxxx#oo###o##o###oo#xxxxxxxx
+xxxxxxxx#oo###o##o###oo#xxxxxxxx
 xxxxxxxx##oo########oo##xxxxxxxx
 xxxxxxxxx##oooooooooo##xxxxxxxxx
 xxxxxxxxxx############xxxxxxxxxx
@@ -3230,14 +3234,14 @@ class Battle:
         bar_color = 2 if cur_pct > 0.5 else (3 if cur_pct > 0.2 else 3)
         fill_rect(buf, bx, by, int(bw * cur_pct), bh, bar_color)
 
-        # Jugador: abajo-derecha
-        draw_box(buf, SW - 72, SH - 56, 70, 26, fill=0, border=3)
-        put_text(buf, SW - 68, SH - 52, self.player_beast.name, color=3)
-        put_text(buf, SW - 22, SH - 52, f"NV{self.player_beast.level}", color=3)
+        # Jugador: abajo-derecha (caja más alta para que quepa el HP numérico)
+        draw_box(buf, SW - 72, SH - 60, 70, 36, fill=0, border=3)
+        put_text(buf, SW - 68, SH - 56, self.player_beast.name, color=3)
+        put_text(buf, SW - 22, SH - 56, f"NV{self.player_beast.level}", color=3)
         if self.player_beast.status:
-            put_text(buf, SW - 22, SH - 44, self.player_beast.status, color=3)
-        put_text(buf, SW - 68, SH - 44, "PV:", color=3)
-        bx = SW - 50; by = SH - 43; bw = 44; bh = 4
+            put_text(buf, SW - 16, SH - 48, self.player_beast.status, color=3)
+        put_text(buf, SW - 68, SH - 48, "PV:", color=3)
+        bx = SW - 50; by = SH - 47; bw = 44; bh = 4
         fill_rect(buf, bx, by, bw, bh, 0)
         for x in range(bx-1, bx+bw+1):
             buf[by-1][x] = 3; buf[by+bh][x] = 3
@@ -3252,7 +3256,7 @@ class Battle:
             self.player_hp_anim = self.player_beast.hp
             cur_pct = target_pct
         fill_rect(buf, bx, by, int(bw * cur_pct), bh, 3)
-        put_text(buf, SW - 68, SH - 36, f"{self.player_beast.hp:>3}/{self.player_beast.max_hp:<3}", color=3)
+        put_text(buf, SW - 50, SH - 38, f"{self.player_beast.hp:>3}/{self.player_beast.max_hp:<3}", color=3)
 
         # Cuadro inferior según modo
         if self.mode == 'MENU':
