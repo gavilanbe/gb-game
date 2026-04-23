@@ -953,6 +953,10 @@ MOVES = {
     'azote':      {'name': 'AZOTE HOJA', 'type': 'PLANTA', 'power': 32, 'pp': 25, 'acc': 100},
     'lanza_canto':{'name': 'LANZA CANTO','type': 'TIERRA', 'power': 40, 'pp': 15, 'acc':  90},
     'gruñido':    {'name': 'GRUÑIDO',    'type': 'NORMAL', 'power':  0, 'pp': 30, 'acc': 100},
+    'toxico':     {'name': 'TOXICO',     'type': 'PLANTA', 'power':  0, 'pp': 15, 'acc':  88,
+                   'inflicts': 'PSN', 'inflict_chance': 100},
+    'ascuas':     {'name': 'ASCUAS',     'type': 'FUEGO',  'power': 28, 'pp': 25, 'acc':  98,
+                   'inflicts': 'BRN', 'inflict_chance':  15},
 }
 
 # ============================================================
@@ -980,6 +984,12 @@ ITEMS = {
         'use_in': 'both',
         'heal': 60,
     },
+    'panacea': {
+        'name': 'PANACEA',
+        'desc': 'Cura veneno y quemadura.',
+        'use_in': 'both',
+        'cure_status': True,
+    },
 }
 
 # moveset: lista de (nivel, clave_movimiento)
@@ -988,7 +998,8 @@ SPECIES = {
         'name': 'FLAMUR', 'types': ['FUEGO'],
         'base_hp': 32, 'base_atk': 20, 'base_def': 14, 'base_spe': 18,
         'xp_yield': 50,
-        'moveset': [(1,'embiste'), (1,'gruñido'), (5,'chispa'), (10,'arana'), (16,'llamarada')],
+        'moveset': [(1,'embiste'), (1,'gruñido'), (5,'chispa'),
+                    (8,'ascuas'), (12,'arana'), (16,'llamarada')],
     },
     'ondin': {
         'name': 'ONDIN', 'types': ['AGUA'],
@@ -1006,7 +1017,8 @@ SPECIES = {
         'name': 'FRONDI', 'types': ['PLANTA'],
         'base_hp': 34, 'base_atk': 15, 'base_def': 17, 'base_spe': 12,
         'xp_yield': 45,
-        'moveset': [(1,'embiste'), (1,'azote'), (6,'gruñido'), (10,'arana'), (15,'azote')],
+        'moveset': [(1,'embiste'), (1,'azote'), (6,'gruñido'),
+                    (10,'arana'), (13,'toxico')],
     },
 }
 
@@ -1014,10 +1026,12 @@ SPECIES = {
 # 7. CRIATURA · clase con stats, daño, XP, subida de nivel
 # ============================================================
 class Beast:
-    def __init__(self, species, level, moves=None, hp=None, xp=0, debuff=0):
+    def __init__(self, species, level, moves=None, hp=None, xp=0, debuff=0,
+                 status=None):
         self.species = species
         self.level   = level
-        self.debuff  = debuff  # bajadas de atk acumuladas (gruñido)
+        self.debuff  = debuff      # bajadas de atk acumuladas (gruñido)
+        self.status  = status      # None | 'PSN' (veneno) | 'BRN' (quemadura)
         self.recompute_stats()
         self.hp  = self.max_hp if hp is None else hp
         self.xp  = xp
@@ -1077,11 +1091,13 @@ class Beast:
             'species': self.species, 'level': self.level,
             'hp': self.hp, 'xp': self.xp,
             'moves': self.moves, 'debuff': self.debuff,
+            'status': self.status,
         }
     @classmethod
     def from_dict(cls, d):
         return cls(d['species'], d['level'], moves=d['moves'],
-                   hp=d['hp'], xp=d.get('xp',0), debuff=d.get('debuff',0))
+                   hp=d['hp'], xp=d.get('xp',0), debuff=d.get('debuff',0),
+                   status=d.get('status'))
 
 
 def calc_damage(att, defender, move_key):
@@ -1090,6 +1106,9 @@ def calc_damage(att, defender, move_key):
         return 0
     L = att.level
     A = max(1, att.atk - att.debuff * 2)
+    # Quemadura: ataque físico reducido a la mitad
+    if att.status == 'BRN':
+        A = max(1, A // 2)
     D = max(1, defender.def_)
     base = ((2 * L // 5 + 2) * m['power'] * A // D) // 50 + 2
     # STAB
@@ -1433,7 +1452,7 @@ class State:
         self.facing = 'down'
         self.team = []                        # list[Beast], máx 6
         self.box  = []                        # caja de almacenamiento (ilimitada)
-        self.bag  = {'cepo': 3, 'pocion': 2}
+        self.bag  = {'cepo': 3, 'pocion': 2, 'panacea': 1}
         self.badges = []
         self.flags = set()
         self.steps = 0
@@ -2226,7 +2245,7 @@ class BagMenu:
                                        "EL FAMULO DE OTRO!"])
                     return False
                 self.battle.attempt_catch()
-                return True   # cierra bolsa, battle procesa cola
+                return True
             if 'heal' in item:
                 b = self.battle.player_beast
                 if b.hp >= b.max_hp:
@@ -2237,6 +2256,17 @@ class BagMenu:
                 self.state.bag[key] -= 1
                 play_sfx('heal')
                 self.battle.queue_msg(f"¡{b.name} RECUPERA {heal} PV!")
+                self.battle.queued.append(('foe_turn_after_item', None))
+                return True
+            if item.get('cure_status'):
+                b = self.battle.player_beast
+                if b.status is None:
+                    self.msg = Dialog([f"{b.name} ESTA BIEN."])
+                    return False
+                b.status = None
+                self.state.bag[key] -= 1
+                play_sfx('heal')
+                self.battle.queue_msg(f"¡{b.name} SE RECUPERA!")
                 self.battle.queued.append(('foe_turn_after_item', None))
                 return True
         else:
@@ -2253,6 +2283,16 @@ class BagMenu:
                         self.msg = Dialog([f"¡{b.name} RECUPERA {heal} PV!"])
                         return False
                 self.msg = Dialog(["NADIE NECESITA CURACION."])
+                return False
+            if item.get('cure_status'):
+                for b in self.state.team:
+                    if b.status:
+                        b.status = None
+                        self.state.bag[key] -= 1
+                        play_sfx('heal')
+                        self.msg = Dialog([f"¡{b.name} SE RECUPERA!"])
+                        return False
+                self.msg = Dialog(["NADIE ESTA AFECTADO."])
                 return False
         return False
 
@@ -2334,19 +2374,42 @@ class Battle:
                 self.queued.append(('msg', t))
     def queue_attack(self, attacker, target, move_key, target_is_player):
         m = MOVES[move_key]
-        dmg = calc_damage(attacker, target, move_key)
-        eff = type_mult(m['type'], target.types)
         self.queued.append(('msg', f"{attacker.name} USA {m['name']}!"))
         if move_key == 'gruñido':
             target.debuff += 1
             self.queued.append(('msg', f"BAJA EL ATAQUE DE {target.name}!"))
+            self._queue_status_tick(attacker, not target_is_player)
             return
-        self.queued.append(('damage', target_is_player, dmg, eff))
-        if eff > 1.0:
-            self.queued.append(('msg', "¡ES SUPER EFECTIVO!"))
-        elif eff < 1.0 and eff > 0:
-            self.queued.append(('msg', "NO ES MUY EFECTIVO..."))
-        self.queued.append(('check_ko', target_is_player))
+        # chequeo de precisión
+        if random.randint(1, 100) > m.get('acc', 100):
+            self.queued.append(('msg', f"¡{attacker.name} FALLA!"))
+            self._queue_status_tick(attacker, not target_is_player)
+            return
+        # daño (sólo si el mov tiene poder)
+        if m['power'] > 0:
+            dmg = calc_damage(attacker, target, move_key)
+            eff = type_mult(m['type'], target.types)
+            self.queued.append(('damage', target_is_player, dmg, eff))
+            if eff > 1.0:
+                self.queued.append(('msg', "¡ES SUPER EFECTIVO!"))
+            elif eff < 1.0 and eff > 0:
+                self.queued.append(('msg', "NO ES MUY EFECTIVO..."))
+            self.queued.append(('check_ko', target_is_player))
+        # efecto de estado post-ataque
+        if m.get('inflicts') and target.status is None:
+            if random.randint(1, 100) <= m.get('inflict_chance', 100):
+                self.queued.append(('inflict_status', target_is_player, m['inflicts']))
+        # tick de estado del atacante al final de su turno
+        self._queue_status_tick(attacker, not target_is_player)
+
+    def _queue_status_tick(self, attacker, attacker_is_player):
+        """Al final de cada turno, si el atacante tiene PSN/BRN, sufre daño."""
+        if attacker.status in ('PSN', 'BRN'):
+            dmg = max(1, attacker.max_hp // (8 if attacker.status == 'PSN' else 16))
+            label = 'VENENO' if attacker.status == 'PSN' else 'QUEMADURA'
+            self.queued.append(('msg', f"¡{attacker.name} SUFRE {label}!"))
+            self.queued.append(('status_damage', attacker_is_player, dmg))
+            self.queued.append(('check_ko', attacker_is_player))
 
     # --- IA enemiga ----------------------------------------------
     def foe_turn(self):
@@ -2567,6 +2630,21 @@ class Battle:
                                           battle=self, forced=True)
                 self.mode = 'SWITCH'
                 return
+            elif kind == 'inflict_status':
+                target_is_player, status = ev[1], ev[2]
+                target = self.player_beast if target_is_player else self.foe
+                if target.status is None:
+                    target.status = status
+                    label = {'PSN': 'ENVENENADO', 'BRN': 'QUEMADO'}[status]
+                    self.queued.insert(0, ('msg', f"¡{target.name} QUEDA {label}!"))
+            elif kind == 'status_damage':
+                is_player, dmg = ev[1], ev[2]
+                target = self.player_beast if is_player else self.foe
+                if target.hp > 0:
+                    target.hp = max(0, target.hp - dmg)
+                    if is_player: self.shake = 4
+                    else:         self.flash = 3
+                    play_sfx('damage')
             elif kind == 'check_then_foe':
                 if self.foe.hp > 0:
                     self.foe_turn()
@@ -2645,6 +2723,8 @@ class Battle:
         draw_box(buf, 2, 2, 70, 20, fill=0, border=3)
         put_text(buf, 6, 6, self.foe.name, color=3)
         put_text(buf, 50, 6, f"NV{self.foe.level}", color=3)
+        if self.foe.status:
+            put_text(buf, 6, 14, self.foe.status, color=3)
         # barra HP enemigo
         put_text(buf, 6, 14, "PV:", color=3)
         bx = 22; by = 15; bw = 44; bh = 4
@@ -2670,6 +2750,8 @@ class Battle:
         draw_box(buf, SW - 72, SH - 56, 70, 26, fill=0, border=3)
         put_text(buf, SW - 68, SH - 52, self.player_beast.name, color=3)
         put_text(buf, SW - 22, SH - 52, f"NV{self.player_beast.level}", color=3)
+        if self.player_beast.status:
+            put_text(buf, SW - 22, SH - 44, self.player_beast.status, color=3)
         put_text(buf, SW - 68, SH - 44, "PV:", color=3)
         bx = SW - 50; by = SH - 43; bw = 44; bh = 4
         fill_rect(buf, bx, by, bw, bh, 0)
@@ -2878,6 +2960,7 @@ class Game:
                 if self.battle.result == 'lose':
                     for b in self.state.team:
                         b.hp = b.max_hp
+                        b.status = None  # el descanso también cura estados
                     play_sfx('heal')
                     self.state.map_id = 'home'
                     self.state.x, self.state.y = 11, 8
