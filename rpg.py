@@ -978,12 +978,84 @@ xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 """)
 
+# ROCÁN · criatura rocosa, cuerpo achaparrado con brazos pedregosos
+ROCAN_FRONT = _sp("""
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+xxxxxxxxxxx##########xxxxxxxxxxx
+xxxxxxxxx##oooooooooo##xxxxxxxxx
+xxxxxxxx##oo########oo##xxxxxxxx
+xxxxxxxx#oo##.####.##oo#xxxxxxxx
+xxxxxxxx#oo##.####.##oo#xxxxxxxx
+xxxxxxxx##oo########oo##xxxxxxxx
+xxxxxxxxx##oooooooooo##xxxxxxxxx
+xxxxxxxxxx############xxxxxxxxxx
+xxxxxxxxx##oooooooooo##xxxxxxxxx
+xxxxxxxx##oooooooooooo##xxxxxxxx
+xxxxxxx##oooooooooooooo##xxxxxxx
+xxxxxx##oooo########oooo##xxxxxx
+xxxxx##oooo##oooooo##oooo##xxxxx
+xxxx##oooo##oooooooo##oooo##xxxx
+xxx##oooo##oooooooooo##oooo##xxx
+xx##oooo##oooooooooooo##oooo##xx
+xx#oooo##oooooooooooooo##oooo#xx
+xx##oo##oooooooooooooooo##oo##xx
+xxx####oo################oo####x
+xxxxxx##oo################oo##xx
+xxxxxx##oo################oo##xx
+xxxxxx##oo################oo##xx
+xxxxxxx##oo##############oo##xxx
+xxxxxxxx########oooo########xxxx
+xxxxxxxxxxx############xxxxxxxxx
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+""")
+
+ROCAN_BACK = _sp("""
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+xxxxxxxxxxx##########xxxxxxxxxxx
+xxxxxxxxx##oooooooooo##xxxxxxxxx
+xxxxxxxx##oooooooooooo##xxxxxxxx
+xxxxxxxx#oooooooooooooo#xxxxxxxx
+xxxxxxxx#oooooooooooooo#xxxxxxxx
+xxxxxxxx##oooooooooooo##xxxxxxxx
+xxxxxxxxx##oooooooooo##xxxxxxxxx
+xxxxxxxxxx############xxxxxxxxxx
+xxxxxxxxx##oooooooooo##xxxxxxxxx
+xxxxxxxx##oooooooooooo##xxxxxxxx
+xxxxxxx##oooooooooooooo##xxxxxxx
+xxxxxx##oooooooooooooooo##xxxxxx
+xxxxx##oooooooooooooooooo##xxxxx
+xxxx##oooooooooooooooooooo##xxxx
+xxx##oooooooooooooooooooooo##xxx
+xx##oooooooooooooooooooooooo##xx
+xx#oooooooooooooooooooooooooo#xx
+xx##oooooooooooooooooooooooo##xx
+xxx####oo################oo####x
+xxxxxx##oo################oo##xx
+xxxxxx##oo################oo##xx
+xxxxxx##oo################oo##xx
+xxxxxxx##oo##############oo##xxx
+xxxxxxxx########oooo########xxxx
+xxxxxxxxxxx############xxxxxxxxx
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+""")
+
 CREATURE_SPRITES = {
     'flamur': {'front': FLAMUR_FRONT, 'back': FLAMUR_BACK},
     'ondin':  {'front': ONDIN_FRONT,  'back': ONDIN_BACK},
     'ratin':  {'front': RATIN_FRONT,  'back': RATIN_BACK},
     'frondi': {'front': FRONDI_FRONT, 'back': FRONDI_BACK},
     'brasar': {'front': BRASAR_FRONT, 'back': BRASAR_BACK},
+    'rocan':  {'front': ROCAN_FRONT,  'back': ROCAN_BACK},
 }
 
 # ============================================================
@@ -1029,6 +1101,8 @@ MOVES = {
                    'inflicts': 'PSN', 'inflict_chance': 100},
     'ascuas':     {'name': 'ASCUAS',     'type': 'FUEGO',  'power': 28, 'pp': 25, 'acc':  98,
                    'inflicts': 'BRN', 'inflict_chance':  15},
+    'pedrada':    {'name': 'PEDRADA',    'type': 'TIERRA', 'power': 38, 'pp': 15, 'acc':  90},
+    'temblor':    {'name': 'TEMBLOR',    'type': 'TIERRA', 'power': 55, 'pp':  8, 'acc':  85},
 }
 
 # ============================================================
@@ -1104,6 +1178,13 @@ SPECIES = {
         'xp_yield': 45,
         'moveset': [(1,'embiste'), (1,'azote'), (6,'gruñido'),
                     (10,'arana'), (13,'toxico')],
+    },
+    'rocan': {
+        'name': 'ROCAN', 'types': ['TIERRA'],
+        'base_hp': 42, 'base_atk': 22, 'base_def': 26, 'base_spe': 8,
+        'xp_yield': 60,
+        'moveset': [(1,'embiste'), (1,'gruñido'), (4,'lanza_canto'),
+                    (9,'arana'), (13,'pedrada'), (18,'temblor')],
     },
 }
 
@@ -1321,6 +1402,25 @@ T....F..PP....bbcbb....T
 T.......PP.............T
 T..,,,,,PP,,,,,,,,,,,..T
 T..,,,,,PP,,,,,,,,,,,..T
+TTTTTTTTTTPPTTTTTTTTTTTT"""
+
+MAP_ROUTE2 = """\
+TTTTTTTTPPTTTTTTTTTTTTTT
+T......PP..............T
+T.oooo.PP..............T
+T..oo..PP......oooo....T
+T......PP.......oo.....T
+T......PP..............T
+T......PP..............T
+T..,,,.PP..............T
+T..,,,.PP.......F......T
+T..,,,.PP..............T
+T......PP..............T
+T......PP....oooo......T
+T......PP.....oo.......T
+T......PP..............T
+T......PP..........S...T
+T......PP..............T
 TTTTTTTTTTTTTTTTTTTTTTTT"""
 
 MAP_GYM = """\
@@ -1670,11 +1770,14 @@ def build_maps():
         signs={})
 
     # === Sendero del Musgo === Entrada N en (8/9, 0). Gimnasio en (16, 14).
+    # Salida S en (10/11, 18) → Valle del Eco.
     route = GameMap('route', MAP_ROUTE,
         warps={
             (8, 0): ('town', 10, 17, 'up'),
             (9, 0): ('town', 10, 17, 'up'),
             (16, 14): ('gym', 11, 9, 'up'),
+            (10, 18): ('route2', 8, 1, 'down'),
+            (11, 18): ('route2', 9, 1, 'down'),
         },
         npcs=[
             {'x': 9, 'y': 8, 'sprite': 'rival', 'facing': 'down',
@@ -1687,14 +1790,42 @@ def build_maps():
              ]},
         ],
         signs={
-            (4, 1):  "SENDERO DEL MUSGO.",
+            (4, 1):   "SENDERO DEL MUSGO.",
             (15, 12): "GIMNASIO BREZO:",
             (15, 13): "LIDER HELIA.",
+            (12, 17): "AL SUR: VALLE DEL ECO. PELIGRO.",
         },
         encounters=[
             ('ratin',  2, 4, 55),
             ('frondi', 3, 5, 30),
             ('ondin',  3, 4, 15),
+        ],
+    )
+
+    # === Valle del Eco · ruta 2 con Rocán y entrenador MINERO MAURO ===
+    route2 = GameMap('route2', MAP_ROUTE2,
+        warps={
+            (8, 0): ('route', 10, 17, 'up'),
+            (9, 0): ('route', 10, 17, 'up'),
+        },
+        npcs=[
+            {'x': 16, 'y': 8, 'sprite': 'static', 'facing': 'down',
+             'name': 'MAURO', 'event': 'miner_battle',
+             'lines': [
+                "¡EH, FORASTERO!",
+                "ESTOS PEDRUSCOS",
+                "SON MI FAMILIA.",
+                "¡VEAMOS LA TUYA!",
+             ]},
+        ],
+        signs={
+            (4, 1):   "VALLE DEL ECO.",
+            (19, 14): "FIN DE LA DEMO. GRACIAS POR JUGAR.",
+        },
+        encounters=[
+            ('rocan',  4, 7, 50),
+            ('frondi', 4, 6, 30),
+            ('ratin',  4, 6, 20),
         ],
     )
 
@@ -1715,7 +1846,8 @@ def build_maps():
     )
 
     return {'home': home, 'town': town, 'lab': lab,
-            'rival_home': rival_home, 'route': route, 'gym': gym}
+            'rival_home': rival_home, 'route': route, 'gym': gym,
+            'route2': route2}
 
 
 # ============================================================
@@ -3303,6 +3435,19 @@ class Game:
             elif ev == 'shop':
                 self.main_menu = MainMenu(self.state)
                 self.main_menu.sub = ShopMenu(self.state)
+            elif ev == 'miner_battle' and 'miner_mauro' not in self.state.flags:
+                self.pending_battle_tag = 'miner'
+                self.trigger_encounter(
+                    None, None,
+                    foe_team=[('rocan', 9), ('rocan', 11)],
+                    is_trainer=True,
+                    trainer_name='MAURO',
+                )
+            elif ev == 'miner_battle' and 'miner_mauro' in self.state.flags:
+                self.dialog = Dialog([
+                    "¡VUELVE CUANDO HAYAS",
+                    "ESCUCHADO EL VALLE!",
+                ])
         self.dialog = Dialog(lines, after=after)
 
     # --- main step ----------------------------------------------
@@ -3336,6 +3481,13 @@ class Game:
                         "¡HAS DERROTADO A HELIA!",
                         "GANAS LA INSIGNIA HOJA.",
                         "Y 250$ DE RECOMPENSA.",
+                    ])
+                elif won and tag == 'miner':
+                    self.state.flags.add('miner_mauro')
+                    self.state.money += 150
+                    self.dialog = Dialog([
+                        "¡MAURO QUEDA IMPRESIONADO!",
+                        "¡GANAS 150$!",
                     ])
                 # limpiar tag al acabar (gane o pierda)
                 self.pending_battle_tag = None
