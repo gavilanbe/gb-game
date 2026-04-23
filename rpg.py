@@ -1561,6 +1561,8 @@ class State:
         self.bag  = {'cepo': 3, 'pocion': 2, 'panacea': 1}
         self.badges = []
         self.flags = set()
+        self.seen = set()                     # especies vistas en combate
+        self.caught = set()                   # especies capturadas/iniciales
         self.steps = 0
         self.money = 200
 
@@ -1575,6 +1577,8 @@ class State:
             'bag': self.bag,
             'badges': self.badges,
             'flags': list(self.flags),
+            'seen': list(self.seen),
+            'caught': list(self.caught),
             'steps': self.steps,
             'money': self.money,
         }
@@ -1589,6 +1593,8 @@ class State:
         self.bag = d.get('bag', {})
         self.badges = d.get('badges', [])
         self.flags = set(d['flags'])
+        self.seen = set(d.get('seen', []))
+        self.caught = set(d.get('caught', []))
         self.steps = d['steps']
         self.money = d['money']
 
@@ -2059,12 +2065,12 @@ class Dialog:
 # ============================================================
 class MainMenu:
     """Menú principal (se abre con START). Contiene submenús."""
-    OPTS = ['EQUIPO', 'MOCHILA', 'GUARDAR', 'SALIR']
+    OPTS = ['EQUIPO', 'MOCHILA', 'BESTIARIO', 'GUARDAR', 'SALIR']
 
     def __init__(self, state):
         self.state = state
         self.idx = 0
-        self.sub = None         # TeamMenu, BagMenu…
+        self.sub = None         # TeamMenu, BagMenu, BestiaryMenu…
         self.toast = None       # Dialog efímero de confirmación
 
     def tick(self, key):
@@ -2089,9 +2095,11 @@ class MainMenu:
             elif self.idx == 1:
                 self.sub = BagMenu(self.state, in_battle=False)
             elif self.idx == 2:
+                self.sub = BestiaryMenu(self.state)
+            elif self.idx == 3:
                 save_game(self.state)
                 self.toast = Dialog(['¡PARTIDA GUARDADA!'])
-            elif self.idx == 3:
+            elif self.idx == 4:
                 return True
         elif key == 'B':
             play_sfx('cancel')
@@ -2102,11 +2110,11 @@ class MainMenu:
         if self.sub:
             self.sub.render(buf)
             return
-        bx, by, bw, bh = SW - 56, 4, 52, 60
+        bx, by, bw, bh = SW - 60, 4, 56, 70
         draw_box(buf, bx, by, bw, bh, fill=0, border=3)
-        put_text(buf, bx + 14, by + 4, 'MENU', color=3)
+        put_text(buf, bx + 16, by + 4, 'MENU', color=3)
         for i, opt in enumerate(self.OPTS):
-            y = by + 16 + i * 10
+            y = by + 14 + i * 9
             put_text(buf, bx + 12, y, opt)
             if i == self.idx:
                 put_text(buf, bx + 4, y, '►')
@@ -2114,6 +2122,84 @@ class MainMenu:
         put_text(buf, bx + 4, by + bh - 8, f'INS:{ins}')
         if self.toast:
             self.toast.render(buf)
+
+
+class BestiaryMenu:
+    """Lista de especies. Capturadas muestran sprite + stats base; vistas
+    sólo silueta y '???'; desconocidas sólo '---'."""
+
+    def __init__(self, state):
+        self.state = state
+        # Orden canónico: orden de definición en SPECIES
+        self.order = list(SPECIES.keys())
+        self.idx = 0
+
+    def tick(self, key):
+        n = len(self.order)
+        if key == 'UP':
+            self.idx = (self.idx - 1) % n; play_sfx('cursor')
+        elif key == 'DOWN':
+            self.idx = (self.idx + 1) % n; play_sfx('cursor')
+        elif key in ('A', 'B'):
+            play_sfx('cancel'); return True
+        return False
+
+    def _silhouette(self, buf, px, py, sprite, color):
+        for y, row in enumerate(sprite):
+            for x, v in enumerate(row):
+                if v == 0: continue
+                if 0 <= py + y < SH and 0 <= px + x < SW:
+                    buf[py + y][px + x] = color
+
+    def render(self, buf):
+        draw_box(buf, 2, 2, SW - 4, SH - 4, fill=0, border=3)
+        put_text(buf, 8, 6, 'BESTIARIO')
+        n_total = len(self.order)
+        n_seen = len(self.state.seen)
+        n_caught = len(self.state.caught)
+        put_text(buf, SW - 58, 6, f'{n_caught}/{n_total}')
+        # Lista a la izquierda
+        visible = 5
+        start = max(0, min(self.idx - visible // 2, n_total - visible))
+        for i in range(visible):
+            sp_idx = start + i
+            if sp_idx >= n_total: break
+            sp = self.order[sp_idx]
+            name = SPECIES[sp]['name']
+            if sp in self.state.caught:
+                label = f'#{sp_idx+1:02} {name}'
+            elif sp in self.state.seen:
+                label = f'#{sp_idx+1:02} ???'
+            else:
+                label = f'#{sp_idx+1:02} ---'
+            y = 20 + i * 10
+            if sp_idx == self.idx:
+                put_text(buf, 5, y, '►')
+            put_text(buf, 12, y, label)
+        # Detalle a la derecha
+        sp = self.order[self.idx]
+        dx = SW // 2 + 4
+        # separador
+        for y in range(14, SH - 14):
+            buf[y][SW // 2] = 3
+        if sp in self.state.seen or sp in self.state.caught:
+            sprite = CREATURE_SPRITES[sp]['front']
+            if sp in self.state.caught:
+                put_sprite(buf, dx, 18, sprite)
+            else:
+                self._silhouette(buf, dx, 18, sprite, 3)
+            d = SPECIES[sp]
+            if sp in self.state.caught:
+                put_text(buf, dx, 54, d['name'])
+                put_text(buf, dx, 62, f"TIPO {'/'.join(d['types'])}")
+                put_text(buf, dx, 70, f"HP {d['base_hp']:>3}")
+                put_text(buf, dx, 78, f"ATK {d['base_atk']:>2}")
+            else:
+                put_text(buf, dx, 54, '???')
+                put_text(buf, dx, 62, 'DATOS INCOMPLETOS')
+        else:
+            put_text(buf, dx, 40, 'DESCONOCIDO')
+        put_text(buf, 8, SH - 10, 'B: VOLVER')
 
 
 class TeamMenu:
@@ -2598,6 +2684,9 @@ class Battle:
         self.bag_menu = None
         self.team_menu = None
         self.evolve_scene = None
+        # registro automático de bestiario
+        for fb in self.foe_team:
+            state.seen.add(fb.species)
 
     # --- helpers -------------------------------------------------
     def queue_msg(self, text):
@@ -2853,6 +2942,7 @@ class Battle:
             elif kind == 'catch_success':
                 captured = Beast(self.foe.species, self.foe.level,
                                  hp=max(1, self.foe.hp))
+                self.state.caught.add(captured.species)
                 if len(self.state.team) < 6:
                     self.state.team.append(captured)
                     self.queued.append(('msg',
@@ -3176,6 +3266,8 @@ class Game:
             if ev == 'gift_starter' and 'has_starter' not in self.state.flags:
                 self.state.team.append(Beast('flamur', 5))
                 self.state.flags.add('has_starter')
+                self.state.caught.add('flamur')
+                self.state.seen.add('flamur')
                 self.dialog = Dialog([
                     "¡HAS RECIBIDO A FLAMUR!",
                     "AHORA SAL Y CONOCE EL VALLE.",
