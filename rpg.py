@@ -2904,13 +2904,15 @@ class Battle:
             self.queued.append(('check_then_player', mk))
 
     def attempt_catch(self):
-        """Usa un CEPO. Fórmula basada en PV perdidos y nivel."""
+        """Usa un CEPO. Encola la animación + resultado."""
         self.state.bag['cepo'] = self.state.bag.get('cepo', 1) - 1
         hp_factor = (self.foe.max_hp - self.foe.hp) / self.foe.max_hp
-        chance = 30 + hp_factor * 60                # 30..90
+        chance = 30 + hp_factor * 60
         chance *= max(0.45, 1.0 - self.foe.level * 0.03)
         ok = random.random() * 100 < chance
-        self.queued.append(('msg', f"¡LANZAS UN CEPO!"))
+        self.throw_anim_caught = ok
+        # Animación pura (sin texto durante 1.4s) + después los mensajes
+        self.queued.append(('throw_anim', None))
         if ok:
             self.queued.append(('msg', f"¡ATRAPASTE A {self.foe.name}!"))
             self.queued.append(('catch_success', None))
@@ -2973,11 +2975,21 @@ class Battle:
             self.evolve_scene.tick(key)
             if self.evolve_scene.done:
                 self.evolve_scene = None
-                # continua la cola tras la cinemática
                 if self.queued:
                     self.process_queue()
                 else:
                     self.mode = 'MENU'
+            return
+        if self.mode == 'THROW_ANIM':
+            elapsed = time.time() - self.throw_anim_t
+            # Disparos de SFX en momentos clave
+            if not getattr(self, '_throw_clicked', False) and elapsed > 0.45:
+                play_sfx('click')
+                self._throw_clicked = True
+            if elapsed >= 1.4:
+                self._throw_clicked = False
+                # tras el parpadeo, sigue procesando los msg de resultado
+                self.process_queue()
             return
         if self.mode == 'MENU':
             if key == 'UP' or key == 'DOWN':
@@ -3127,6 +3139,13 @@ class Battle:
                 self.attack_anim_player = ev[1]
                 play_sfx('attack')
                 continue
+            elif kind == 'throw_anim':
+                # Arranca animación bloqueante; el modo THROW_ANIM
+                # consume tiempo y al terminar continúa la cola.
+                self.throw_anim_t = time.time()
+                play_sfx('throw')
+                self.mode = 'THROW_ANIM'
+                return
             elif kind == 'inflict_status':
                 target_is_player, status = ev[1], ev[2]
                 target = self.player_beast if target_is_player else self.foe
@@ -3211,6 +3230,20 @@ class Battle:
         foe_sprite = CREATURE_SPRITES[self.foe.species]['front']
         my_sprite  = CREATURE_SPRITES[self.player_beast.species]['back']
         flash_now = (self.flash > 0 and (self.flash // 2) % 2 == 0)
+        # Animación de cepo: durante throw_anim el rival parpadea
+        in_throw = self.mode == 'THROW_ANIM'
+        throw_t = (time.time() - self.throw_anim_t) if in_throw else 999
+        if in_throw:
+            # Fase 1 (0-0.45s): el cepo vuela en arco hacia el enemigo
+            # Fase 2 (0.45-1.1s): rival parpadea dentro
+            # Fase 3 (1.1-1.4s): éxito → desaparece, fallo → reaparece
+            if throw_t > 0.45:
+                # Parpadeo: alternar visible/invisible cada 0.12s
+                blink_phase = int((throw_t - 0.45) / 0.12) % 2
+                if throw_t > 1.1 and self.throw_anim_caught:
+                    flash_now = True   # ocultar definitivamente
+                elif blink_phase == 1:
+                    flash_now = True
         # Calcula offset si hay jab activo
         jab_dx, jab_dy = 0, 0
         ja_t = time.time() - self.attack_anim_t if self.attack_anim_t else 999
@@ -3234,6 +3267,44 @@ class Battle:
         put_sprite(buf, sx + my_off_x, 44 + my_off_y, my_sprite)
         if self.shake > 0: self.shake -= 1
         if self.flash > 0: self.flash -= 1
+
+        # Cepo en vuelo (sólo durante fase 1 de throw_anim)
+        if in_throw and throw_t < 0.45:
+            t = throw_t / 0.45  # 0..1
+            # Origen: pies del jugador. Destino: centro del rival.
+            sx0, sy0 = 22, 70
+            sx1, sy1 = SW - 32, 18
+            cx = int(sx0 + (sx1 - sx0) * t)
+            cy = int(sy0 + (sy1 - sy0) * t - 24 * (1 - (2*t - 1)**2))
+            # Sprite cepo 6x6
+            cepo = [
+                [0,3,3,3,3,0],
+                [3,2,2,2,2,3],
+                [3,2,3,3,2,3],
+                [3,2,3,3,2,3],
+                [3,2,2,2,2,3],
+                [0,3,3,3,3,0],
+            ]
+            for dy, row in enumerate(cepo):
+                for dx, v in enumerate(row):
+                    if v == 0: continue
+                    yy = cy + dy; xx = cx + dx
+                    if 0 <= xx < SW and 0 <= yy < SH:
+                        buf[yy][xx] = v
+        elif in_throw and throw_t < 1.4:
+            # Cepo en el suelo bajo el rival
+            cx, cy = SW - 35, 32
+            cepo = [
+                [0,3,3,3,3,0],
+                [3,2,2,2,2,3],
+                [0,3,3,3,3,0],
+            ]
+            for dy, row in enumerate(cepo):
+                for dx, v in enumerate(row):
+                    if v == 0: continue
+                    yy = cy + dy; xx = cx + dx
+                    if 0 <= xx < SW and 0 <= yy < SH:
+                        buf[yy][xx] = v
 
         # Cuadros de info
         # Enemigo: arriba-izquierda
