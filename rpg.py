@@ -971,24 +971,28 @@ ITEMS = {
         'name': 'CEPO',
         'desc': 'Atrapa a una bestia salvaje. Mejor con poca PV.',
         'use_in': 'battle',
+        'price': 50,
     },
     'pocion': {
         'name': 'POCION',
         'desc': 'Restaura 25 PV a un fámulo.',
         'use_in': 'both',
         'heal': 25,
+        'price': 30,
     },
     'superpocion': {
         'name': 'SUPER-POCION',
         'desc': 'Restaura 60 PV.',
         'use_in': 'both',
         'heal': 60,
+        'price': 100,
     },
     'panacea': {
         'name': 'PANACEA',
         'desc': 'Cura veneno y quemadura.',
         'use_in': 'both',
         'cure_status': True,
+        'price': 60,
     },
 }
 
@@ -1538,6 +1542,11 @@ def build_maps():
              'lines': ["BIENVENIDO A VILLA BREZO.",
                        "POR EL SENDERO DEL SUR",
                        "VERAS BICHOS EN LA HIERBA."]},
+            {'x': 20, 'y': 6, 'sprite': 'static', 'facing': 'down',
+             'name':'TENDERO', 'event':'shop',
+             'lines': ["¡BIENVENIDO!",
+                       "TENGO LO NECESARIO",
+                       "PARA TUS VIAJES."]},
         ],
         signs={})
 
@@ -2075,6 +2084,63 @@ class TeamDetail:
             put_text(buf, xm, ym, m['name'][:9])
             put_text(buf, xm, ym + 4, f"PP{pp:>2}/{m['pp']:<2}")
         put_text(buf, 6, SH - 10, 'B: VOLVER')
+
+
+class ShopMenu:
+    """Tienda: lista de objetos con precios, compras con state.money."""
+    STOCK = ['cepo', 'pocion', 'superpocion', 'panacea']
+
+    def __init__(self, state):
+        self.state = state
+        self.idx = 0
+        self.msg = None
+
+    def tick(self, key):
+        if self.msg:
+            self.msg.tick(key)
+            if self.msg.done: self.msg = None
+            return False
+        n = len(self.STOCK)
+        if key == 'UP':
+            self.idx = (self.idx - 1) % n; play_sfx('cursor')
+        elif key == 'DOWN':
+            self.idx = (self.idx + 1) % n; play_sfx('cursor')
+        elif key == 'A':
+            k = self.STOCK[self.idx]
+            price = ITEMS[k]['price']
+            if self.state.money < price:
+                self.msg = Dialog(["¡NO TIENES SUFICIENTE",
+                                   "DINERO!"])
+                return False
+            self.state.money -= price
+            self.state.bag[k] = self.state.bag.get(k, 0) + 1
+            play_sfx('confirm')
+            self.msg = Dialog([f"¡COMPRAS 1 {ITEMS[k]['name']}!",
+                               f"TE QUEDAN {self.state.money}$."])
+            return False
+        elif key == 'B':
+            play_sfx('cancel')
+            return True
+        return False
+
+    def render(self, buf):
+        draw_box(buf, 2, 2, SW - 4, SH - 4, fill=0, border=3)
+        put_text(buf, 8, 6, 'TIENDA')
+        put_text(buf, SW - 52, 6, f'${self.state.money}')
+        for i, k in enumerate(self.STOCK):
+            y = 18 + i * 10
+            name = ITEMS[k]['name']
+            price = ITEMS[k]['price']
+            if i == self.idx:
+                put_text(buf, 5, y, '►')
+            put_text(buf, 12, y, f'{name:<12}${price:>3}')
+        if 0 <= self.idx < len(self.STOCK):
+            desc = ITEMS[self.STOCK[self.idx]]['desc']
+            for i, line in enumerate(wrap_text(desc, 20)[:2]):
+                put_text(buf, 8, SH - 28 + i * 8, line)
+        put_text(buf, 8, SH - 10, 'A:COMPRAR  B:SALIR')
+        if self.msg:
+            self.msg.render(buf)
 
 
 class BoxMenu:
@@ -2946,6 +3012,9 @@ class Game:
                     "YA TIENES LA INSIGNIA HOJA.",
                     "¡VE AL VALLE DEL ECO!",
                 ])
+            elif ev == 'shop':
+                self.main_menu = MainMenu(self.state)
+                self.main_menu.sub = ShopMenu(self.state)
         self.dialog = Dialog(lines, after=after)
 
     # --- main step ----------------------------------------------
@@ -2968,13 +3037,17 @@ class Game:
                 # Recompensas según el tag del combate, sólo si hay victoria
                 if won and tag == 'rival':
                     self.state.flags.add('rival_battled')
+                    self.state.money += 80
+                    self.dialog = Dialog([
+                        f"¡GANAS 80$ DEL RIVAL!",
+                    ])
                 elif won and tag == 'gym' and 'gym_brezo' not in self.state.badges:
                     self.state.badges.append('gym_brezo')
+                    self.state.money += 250
                     self.dialog = Dialog([
                         "¡HAS DERROTADO A HELIA!",
                         "GANAS LA INSIGNIA HOJA.",
-                        "PRUEBA DE TU VALIA EN",
-                        "EL JARDIN DEL VALLE.",
+                        "Y 250$ DE RECOMPENSA.",
                     ])
                 # limpiar tag al acabar (gane o pierda)
                 self.pending_battle_tag = None
