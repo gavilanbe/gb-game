@@ -907,11 +907,83 @@ xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 """)
 
+# BRASAR · evolución de Flamur (nv16). Cuernos + cinturón oscuro + llama cola.
+BRASAR_FRONT = _sp("""
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+xxxxxxxxxx###xxxxxx###xxxxxxxxxx
+xxxxxxxxx##o##xxxx##o##xxxxxxxxx
+xxxxxxxxx##o########o##xxxxxxxxx
+xxxxxxxxx##############xxxxxxxxx
+xxxxxxxx##oooooooooooo##xxxxxxxx
+xxxxxxx##oo########oo##xxxxxxxxx
+xxxxxxx#oo##.####.##oo#xxxxxxxxx
+xxxxxxx#oo##.####.##oo#xxxxxxxxx
+xxxxxxx##oo########oo##xxxxxxxxx
+xxxxxxxx##oooooooooo##xxxxxxxxxx
+xxxxxxxxx############xxxxxxxxxxx
+xxxxxxxx##oooooooooo##xxxxxxxxxx
+xxxxxxx##oooooooooooo##xxxxxxxxx
+xxxxxx##oooooooooooooo##xxxxxxxx
+xxxxx##ooooo########ooooo##xxxxx
+xxxxx#oooo##oooooooo##oooo#xxxxx
+xxxxx#oooo##oooooooo##oooo#xxxxx
+xxxxx#oooo##oooooooo##oooo#xxxxx
+xxxxx##ooo##oooooooo##ooo##xxxxx
+xxxxxx####oooooooooooo####xxxxxx
+xxxxxxxx##oo########oo##xxxxxxxx
+xxxxxx##oo##xxxxxxxx##oo##xxxxxx
+xxxxxx##oo##xxxxxxxx##oo##xxxxxx
+xxxxxxx####xxxxxxxxxx####xxxxxxx
+xxxxxxxxxxxxxxxxxxxxxxxxx##xxxxx
+xxxxxxxxxxxxxxxxxxxxxxxx####xxxx
+xxxxxxxxxxxxxxxxxxxxxxx##oo##xxx
+xxxxxxxxxxxxxxxxxxxxxx##oooo##xx
+xxxxxxxxxxxxxxxxxxxxxxx######xxx
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+""")
+
+BRASAR_BACK = _sp("""
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+xxxxxxxxxx###xxxxxx###xxxxxxxxxx
+xxxxxxxxx##o##xxxx##o##xxxxxxxxx
+xxxxxxxxx##o########o##xxxxxxxxx
+xxxxxxxxx##############xxxxxxxxx
+xxxxxxxx##oooooooooooo##xxxxxxxx
+xxxxxxx##oooooooooooooo##xxxxxxx
+xxxxxxx#oooooooooooooooo#xxxxxxx
+xxxxxxx#oooooooooooooooo#xxxxxxx
+xxxxxxx##oooooooooooooo##xxxxxxx
+xxxxxxxx##oooooooooooo##xxxxxxxx
+xxxxxxxxx##oooooooooo##xxxxxxxxx
+xxxxxxx##oooooooooooooo##xxxxxxx
+xxxxxx##oooooooooooooooo##xxxxxx
+xxxxx##oooooooooooooooooo##xxxxx
+xxxxx##oo################oo##xxx
+xxxxx##oo##oooooooooo##oo##xxxxx
+xxxxx##oo##oooooooooo##oo##xxxxx
+xxxxx##oo################oo##xxx
+xxxxxx####oooooooooooo####xxxxxx
+xxxxxxxx##oo########oo##xxxxxxxx
+xxxxxx##oo##xxxxxxxx##oo##xxxxxx
+xxxxxx######xxxxxxxx######xxxxxx
+xxxxxxxxxxxxxxxxxxxxxxxxx##xxxxx
+xxxxxxxxxxxxxxxxxxxxxxxx####xxxx
+xxxxxxxxxxxxxxxxxxxxxxx##oo##xxx
+xxxxxxxxxxxxxxxxxxxxxx##oooo##xx
+xxxxxxxxxxxxxxxxxxxxxxx######xxx
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+""")
+
 CREATURE_SPRITES = {
     'flamur': {'front': FLAMUR_FRONT, 'back': FLAMUR_BACK},
     'ondin':  {'front': ONDIN_FRONT,  'back': ONDIN_BACK},
     'ratin':  {'front': RATIN_FRONT,  'back': RATIN_BACK},
     'frondi': {'front': FRONDI_FRONT, 'back': FRONDI_BACK},
+    'brasar': {'front': BRASAR_FRONT, 'back': BRASAR_BACK},
 }
 
 # ============================================================
@@ -1004,6 +1076,15 @@ SPECIES = {
         'xp_yield': 50,
         'moveset': [(1,'embiste'), (1,'gruñido'), (5,'chispa'),
                     (8,'ascuas'), (12,'arana'), (16,'llamarada')],
+        'evolves_to': ('brasar', 16),
+    },
+    'brasar': {
+        'name': 'BRASAR', 'types': ['FUEGO'],
+        'base_hp': 48, 'base_atk': 30, 'base_def': 22, 'base_spe': 24,
+        'xp_yield': 110,
+        'moveset': [(1,'embiste'), (1,'gruñido'), (1,'chispa'),
+                    (1,'ascuas'), (12,'arana'), (16,'llamarada'),
+                    (22,'mordisco')],
     },
     'ondin': {
         'name': 'ONDIN', 'types': ['AGUA'],
@@ -1069,9 +1150,12 @@ class Beast:
         return (self.level + 1) ** 3 - self.level ** 3
 
     def gain_xp(self, n):
+        """Devuelve (mensajes, evoluciona_a) — si la especie tiene evolución
+        disponible tras el subir de nivel, devuelve la especie destino."""
         msgs = []
         self.xp += n
         msgs.append(f"GANA {n} PUNTOS DE EXPERIENCIA.")
+        evolves_to = None
         while self.xp >= self.xp_for_next() and self.level < 100:
             self.xp -= self.xp_for_next()
             self.level += 1
@@ -1079,7 +1163,6 @@ class Beast:
             self.recompute_stats()
             self.hp += (self.max_hp - old_hp)
             msgs.append(f"{self.name} SUBE AL NIVEL {self.level}!")
-            # aprender nuevo movimiento
             for lvl, mk in SPECIES[self.species]['moveset']:
                 if lvl == self.level:
                     if len(self.moves) < 4:
@@ -1088,7 +1171,26 @@ class Beast:
                     else:
                         msgs.append(f"QUIERE APRENDER {MOVES[mk]['name']}.")
                         msgs.append("...PERO YA SABE 4.")
-        return msgs
+            # ¿cumple requisitos de evolución?
+            evo = SPECIES[self.species].get('evolves_to')
+            if evo and self.level >= evo[1]:
+                evolves_to = evo[0]
+        return msgs, evolves_to
+
+    def evolve_into(self, new_species):
+        """Cambia la especie, recalcula stats conservando porcentaje de HP
+        y añade movimientos nuevos del moveset de la evolución que el fámulo
+        no conozca aún (si queda sitio)."""
+        old_max = self.max_hp
+        hp_pct = self.hp / old_max if old_max else 1.0
+        self.species = new_species
+        self.recompute_stats()
+        self.hp = max(1, int(self.max_hp * hp_pct))
+        known = {mk for mk, _ in self.moves}
+        for lvl, mk in SPECIES[new_species]['moveset']:
+            if lvl <= self.level and mk not in known and len(self.moves) < 4:
+                self.moves.append([mk, MOVES[mk]['pp']])
+                known.add(mk)
 
     def to_dict(self):
         return {
@@ -1820,6 +1922,71 @@ class Transition:
                         row[x] = 3
 
 
+class EvolutionScene:
+    """Cinemática de evolución: sprite antiguo → flicker → sprite nuevo.
+    El jugador puede cancelar con B durante el flicker. `after(cancelled)`
+    se llama al finalizar."""
+
+    def __init__(self, beast, new_species, after=None):
+        self.beast = beast
+        self.old_species = beast.species
+        self.new_species = new_species
+        self.after = after
+        self.start = time.time()
+        self.duration = 4.5
+        self.done = False
+        self.cancelled = False
+
+    def tick(self, key):
+        if self.done:
+            return
+        if key == 'B':
+            self.cancelled = True
+            self._finish()
+            return
+        if time.time() - self.start >= self.duration:
+            self._finish()
+
+    def _finish(self):
+        self.done = True
+        if not self.cancelled:
+            self.beast.evolve_into(self.new_species)
+        if self.after:
+            self.after(self.cancelled)
+
+    def _silhouette(self, buf, px, py, sprite, color):
+        for y, row in enumerate(sprite):
+            for x, v in enumerate(row):
+                if v == 0: continue
+                if 0 <= py + y < SH and 0 <= px + x < SW:
+                    buf[py + y][px + x] = color
+
+    def render(self, buf):
+        t = time.time() - self.start
+        p = min(1.0, t / self.duration)
+        fill_rect(buf, 0, 0, SW, SH, 0)
+        sx, sy = (SW - 32) // 2, (SH - 40) // 2
+        if p < 0.12:
+            put_sprite(buf, sx, sy, CREATURE_SPRITES[self.old_species]['front'])
+            msg = "¿EVOLUCIONANDO?"
+        elif p < 0.88:
+            # Flicker de silueta cada vez más rápido
+            freq = 3 + (p - 0.12) * 18
+            phase = int(t * freq) % 2
+            sp_key = self.old_species if phase == 0 else self.new_species
+            sp = CREATURE_SPRITES[sp_key]['front']
+            color = 3 if phase == 0 else 2
+            self._silhouette(buf, sx, sy, sp, color)
+            msg = "..."
+        else:
+            put_sprite(buf, sx, sy, CREATURE_SPRITES[self.new_species]['front'])
+            msg = f"¡{SPECIES[self.new_species]['name']}!"
+        tw = text_width(msg)
+        put_text(buf, (SW - tw) // 2, SH - 16, msg)
+        if 0.12 < p < 0.88:
+            put_text(buf, SW - 42, 4, 'B:CANCEL')
+
+
 class Dialog:
     def __init__(self, lines, after=None):
         # acepta list[str] o str con \n; envuelve cada línea automáticamente
@@ -2430,6 +2597,7 @@ class Battle:
         self.intro_t = time.time()
         self.bag_menu = None
         self.team_menu = None
+        self.evolve_scene = None
 
     # --- helpers -------------------------------------------------
     def queue_msg(self, text):
@@ -2569,6 +2737,16 @@ class Battle:
                 else:
                     self.mode = 'MENU'
             return
+        if self.mode == 'EVOLVE':
+            self.evolve_scene.tick(key)
+            if self.evolve_scene.done:
+                self.evolve_scene = None
+                # continua la cola tras la cinemática
+                if self.queued:
+                    self.process_queue()
+                else:
+                    self.mode = 'MENU'
+            return
         if self.mode == 'MENU':
             if key == 'UP' or key == 'DOWN':
                 self.menu_idx ^= 2
@@ -2654,13 +2832,15 @@ class Battle:
                     # XP por cada KO (para combates multi-fámulo)
                     xp = (SPECIES[self.foe.species]['xp_yield'] * self.foe.level) // 7
                     old_lvl = self.player_beast.level
-                    xp_msgs = self.player_beast.gain_xp(xp)
+                    xp_msgs, evolves_to = self.player_beast.gain_xp(xp)
                     if self.player_beast.level > old_lvl:
                         play_sfx('levelup')
                     has_next = (self.is_trainer and
                                 self.foe_idx + 1 < len(self.foe_team))
                     events = [('msg', f"¡{self.foe.name} SE HA DEBILITADO!")]
                     events += [('msg', m) for m in xp_msgs]
+                    if evolves_to:
+                        events.append(('evolve', self.player_beast, evolves_to))
                     events.append(('next_foe', None) if has_next else ('win', None))
                     for i, e in enumerate(events):
                         self.queued.insert(i, e)
@@ -2695,6 +2875,19 @@ class Battle:
                 self.team_menu = TeamMenu(self.state, in_battle=True,
                                           battle=self, forced=True)
                 self.mode = 'SWITCH'
+                return
+            elif kind == 'evolve':
+                beast, new_sp = ev[1], ev[2]
+                old_name = beast.name
+                def _after(cancelled, b=beast, new=new_sp, old=old_name):
+                    if cancelled:
+                        self.queued.insert(0,
+                            ('msg', f"¡{old} NO EVOLUCIONA!"))
+                    else:
+                        self.queued.insert(0,
+                            ('msg', f"¡{old} EVOLUCIONA EN {b.name}!"))
+                self.evolve_scene = EvolutionScene(beast, new_sp, after=_after)
+                self.mode = 'EVOLVE'
                 return
             elif kind == 'inflict_status':
                 target_is_player, status = ev[1], ev[2]
@@ -2751,6 +2944,9 @@ class Battle:
             return
         if self.mode == 'SWITCH' and self.team_menu:
             self.team_menu.render(buf)
+            return
+        if self.mode == 'EVOLVE' and self.evolve_scene:
+            self.evolve_scene.render(buf)
             return
         # fondo: dos plataformas
         fill_rect(buf, 0, 0, SW, SH, 0)
