@@ -3301,9 +3301,31 @@ class Game:
         self.transition = None      # Transition activa (pre-combate, fade…)
         self.main_menu = None       # MainMenu abierto con START
         self.pending_battle_tag = None  # 'rival' / 'gym' / None — para recompensas al ganar
+        self._last_music_map = None # detecta cambios de música por zona
 
     @property
     def gm(self): return self.maps[self.state.map_id]
+
+    # Música por área (qué pista corresponde a cada mapa)
+    MAP_MUSIC = {
+        'home':       'interior',
+        'rival_home': 'interior',
+        'lab':        'interior',
+        'town':       'town',
+        'route':      'route',
+        'route2':     'route',
+        'gym':        'gym',
+    }
+
+    def update_music_for_map(self):
+        """Cambia la música si el mapa actual lo requiere y no estamos
+        en combate o transición."""
+        if self.battle or self.transition:
+            return
+        track = self.MAP_MUSIC.get(self.state.map_id, 'overworld')
+        if track != self._last_music_map:
+            self._last_music_map = track
+            play_music(track)
 
     # --- animación de pasos -------------------------------------
     def try_move(self, dx, dy):
@@ -3496,7 +3518,9 @@ class Game:
                 # limpiar tag al acabar (gane o pierda)
                 self.pending_battle_tag = None
                 self.battle = None
-                play_music('overworld')
+                # Vuelve a la música del mapa actual
+                self._last_music_map = None
+                self.update_music_for_map()
             return
         # transición visual (pre-combate, fades)
         if self.transition:
@@ -3525,6 +3549,7 @@ class Game:
                 self.state.x, self.state.y = tx, ty
                 self.state.facing = fc
                 self.pending_warp = None
+                self.update_music_for_map()
             return
         # input overworld
         if key == 'UP':    self.try_move(0, -1)
@@ -3703,7 +3728,6 @@ def main():
         state = title_screen(inp)
         if state is None:
             return
-        play_music('overworld')
         if not state.team and 'has_starter' not in state.flags:
             game = Game(state)
             game.dialog = Dialog([
@@ -3714,6 +3738,8 @@ def main():
             ])
         else:
             game = Game(state)
+        # Música según el mapa donde arrancamos
+        game.update_music_for_map()
 
         last_buf = None
         while True:

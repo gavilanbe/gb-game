@@ -708,8 +708,150 @@ def sfx_select():
 # =============================================================
 # Catálogo
 # =============================================================
+def tune_town():
+    """Pueblo: alegre y caminado. Sol Mayor, 124 BPM, 4 canales."""
+    bpm = 124
+    six = sixteenth_at(bpm)
+    chord_seq = ['G','D','Em','C','G','D','C','D'] * 2
+    mel_per = {
+        'G':  [('D5',2),('G5',2),('B5',4),('A5',2),('G5',2),('D5',4)],
+        'D':  [('A4',2),('D5',2),('F#5',4),('E5',2),('D5',2),('A4',4)],
+        'Em': [('G4',2),('B4',2),('E5',4),('D5',2),('B4',2),('G4',4)],
+        'C':  [('E4',2),('G4',2),('C5',4),('B4',2),('A4',2),('G4',4)],
+    }
+    arp_per = {
+        'G':  [('G4',1),('B4',1),('D5',1),('B4',1)] * 4,
+        'D':  [('D4',1),('F#4',1),('A4',1),('F#4',1)] * 4,
+        'Em': [('E4',1),('G4',1),('B4',1),('G4',1)] * 4,
+        'C':  [('C4',1),('E4',1),('G4',1),('E4',1)] * 4,
+    }
+    bass_per = {
+        'G':  [('G2',2)]*4 + [('D3',2)]*4,
+        'D':  [('D2',2)]*4 + [('A2',2)]*4,
+        'Em': [('E2',2)]*4 + [('B2',2)]*4,
+        'C':  [('C3',2)]*4 + [('G2',2)]*4,
+    }
+    ch1 = build_sequence(arp_per, chord_seq)
+    ch2 = build_sequence(mel_per, chord_seq)
+    ch3 = build_sequence(bass_per, chord_seq)
+    drum_pattern = {0:'kh', 4:'sh', 6:'h', 8:'kh', 12:'sh', 14:'h'}
+    a1 = render_channel(ch1, six, 'square', vol=0.07, duty=0.125,
+                        attack=0.003, decay=0.04, sustain=0.5, release=0.03)
+    a2 = render_channel(ch2, six, 'square', vol=0.13, duty=0.5,
+                        attack=0.005, decay=0.06, sustain=0.75, release=0.07)
+    a3 = render_channel(ch3, six, 'triangle', vol=0.13,
+                        attack=0.005, decay=0.05, sustain=0.7, release=0.05)
+    a4 = render_drums(drum_pattern, six, bars=16)
+    return _mix(a1, a2, a3, a4)
+
+
+def tune_route():
+    """Sendero: aventurero con kick fuerte. Re menor, 134 BPM."""
+    bpm = 134
+    six = sixteenth_at(bpm)
+    chord_seq = ['Dm','Bb','F','C','Dm','Bb','C','Dm'] * 2
+    mel_per = {
+        'Dm': [('D5',2),('F5',2),('A5',2),('F5',2),('D5',2),('A4',2),('D5',4)],
+        'Bb': [('F5',2),('Bb5',2),('D6',2),('Bb5',2),('F5',2),('D5',2),('F5',4)],
+        'F':  [('C5',2),('F5',2),('A5',2),('F5',2),('C5',2),('A4',2),('C5',4)],
+        'C':  [('E5',2),('G5',2),('C6',2),('G5',2),('E5',2),('C5',2),('E5',4)],
+    }
+    arp_per = {
+        'Dm': [('D4',1),('F4',1),('A4',1),('D5',1),('A4',1),('F4',1),('D4',1),('A3',1)] * 2,
+        'Bb': [('Bb3',1),('D4',1),('F4',1),('Bb4',1),('F4',1),('D4',1),('Bb3',1),('F3',1)] * 2,
+        'F':  [('F3',1),('A3',1),('C4',1),('F4',1),('C4',1),('A3',1),('F3',1),('C3',1)] * 2,
+        'C':  [('C4',1),('E4',1),('G4',1),('C5',1),('G4',1),('E4',1),('C4',1),('G3',1)] * 2,
+    }
+    bass_per = {
+        'Dm': [('D2',2),('D2',2),('A2',2),('D2',2),('D2',2),('A2',2),('D2',2),('A2',2)],
+        'Bb': [('Bb2',2)]*4 + [('F3',2)]*4,
+        'F':  [('F2',2)]*4 + [('C3',2)]*4,
+        'C':  [('C3',2)]*4 + [('G2',2)]*4,
+    }
+    ch1 = build_sequence(arp_per, chord_seq)
+    ch2 = build_sequence(mel_per, chord_seq)
+    ch3 = build_sequence(bass_per, chord_seq)
+    drum_pattern = {0:'kh', 2:'h', 4:'sh', 6:'h',
+                    8:'kkh', 10:'h', 12:'sh', 14:'H'}
+    a1 = render_channel(ch1, six, 'square', vol=0.08, duty=0.25,
+                        attack=0.001, decay=0.03, sustain=0.5, release=0.02)
+    a2 = render_channel(ch2, six, 'square', vol=0.14, duty=0.5,
+                        attack=0.003, decay=0.05, sustain=0.75, release=0.06)
+    a3 = render_channel(ch3, six, 'triangle', vol=0.14,
+                        attack=0.004, decay=0.04, sustain=0.7, release=0.05)
+    a4 = render_drums(drum_pattern, six, bars=16)
+    return _mix(a1, a2, a3, a4)
+
+
+def tune_interior():
+    """Casas e interiores: calmado, casi ambient. La menor, 76 BPM, 3/4."""
+    bpm = 76
+    six = sixteenth_at(bpm)
+    chord_seq = ['Am','F','G','Am','Am','F','C','Am']
+    mel_per = {
+        'Am': [('A4',4),('C5',4),('E5',4)],
+        'F':  [('F4',4),('A4',4),('C5',4)],
+        'G':  [('G4',4),('B4',4),('D5',4)],
+        'C':  [('C5',4),('E5',4),('G5',4)],
+    }
+    bass_per = {
+        'Am': [('A2',12)],
+        'F':  [('F2',12)],
+        'G':  [('G2',12)],
+        'C':  [('C3',12)],
+    }
+    ch2 = build_sequence(mel_per, chord_seq)
+    ch3 = build_sequence(bass_per, chord_seq)
+    a2 = render_channel(ch2, six, 'square', vol=0.13, duty=0.5,
+                        attack=0.015, decay=0.10, sustain=0.8, release=0.18)
+    a3 = render_channel(ch3, six, 'triangle', vol=0.12,
+                        attack=0.015, decay=0.10, sustain=0.8, release=0.15)
+    return _mix(a2, a3)
+
+
+def tune_gym():
+    """Gimnasio: tenso, percusivo. Mi menor, 145 BPM, 4 canales."""
+    bpm = 145
+    six = sixteenth_at(bpm)
+    chord_seq = ['Em','Em','D','Em','C','D','Em','B'] * 2
+    mel_per = {
+        'Em': [('E5',1),('G5',1),('B5',1),('G5',1),
+               ('E5',1),('B4',1),('G4',1),('E4',1),
+               ('B4',2),('E5',2),('G5',2),('B5',2)],
+        'D':  [('D5',1),('F#5',1),('A5',1),('F#5',1),
+               ('D5',1),('A4',1),('F#4',1),('D4',1),
+               ('A4',2),('D5',2),('F#5',2),('A5',2)],
+        'C':  [('C5',1),('E5',1),('G5',1),('E5',1),
+               ('C5',1),('G4',1),('E4',1),('C4',1),
+               ('G4',2),('C5',2),('E5',2),('G5',2)],
+        'B':  [('B4',1),('D5',1),('F#5',1),('D5',1),
+               ('B4',1),('F#4',1),('D4',1),('B3',1),
+               ('F#4',2),('B4',2),('D5',2),('F#5',2)],
+    }
+    bass_per = {
+        'Em': [('E2',1),('E2',1),('B2',1),('E2',1)] * 4,
+        'D':  [('D2',1),('D2',1),('A2',1),('D2',1)] * 4,
+        'C':  [('C3',1),('C3',1),('G2',1),('C3',1)] * 4,
+        'B':  [('B2',1),('B2',1),('F#3',1),('B2',1)] * 4,
+    }
+    ch2 = build_sequence(mel_per, chord_seq)
+    ch3 = build_sequence(bass_per, chord_seq)
+    drum_pattern = {0:'kh', 2:'h', 4:'sh', 6:'h',
+                    8:'kh', 10:'kh', 12:'sh', 14:'sH'}
+    a2 = render_channel(ch2, six, 'square', vol=0.14, duty=0.25,
+                        attack=0.001, decay=0.03, sustain=0.55, release=0.04)
+    a3 = render_channel(ch3, six, 'triangle', vol=0.16,
+                        attack=0.001, decay=0.02, sustain=0.7, release=0.04)
+    a4 = render_drums(drum_pattern, six, bars=16)
+    return _mix(a2, a3, a4)
+
+
 TRACKS = {
     'overworld': tune_overworld,
+    'town':      tune_town,
+    'route':     tune_route,
+    'interior':  tune_interior,
+    'gym':       tune_gym,
     'battle':    tune_battle,
     'victory':   tune_victory,
     'title':     tune_title,
