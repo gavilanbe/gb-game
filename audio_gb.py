@@ -628,6 +628,50 @@ def sfx_step():
     return _scale(s, 0.08)
 
 
+def sfx_attack():
+    """Swoosh corto: barrido descendente + ruido suave (~90 ms)."""
+    n = int(SR * 0.09)
+    sweep = [0.0] * n
+    phase = 0.0
+    for i in range(n):
+        t = i / n
+        f = 700 - 500 * t   # 700→200 Hz
+        phase += 2 * math.pi * f / SR
+        sweep[i] = 1.0 if (phase % (2*math.pi)) < math.pi * 0.5 else -1.0
+    _adsr(sweep, 0.001, 0.02, 0.6, 0.04)
+    sweep = _scale(sweep, 0.16)
+    noise = _noise(n)
+    _adsr(noise, 0.001, 0.02, 0.5, 0.04)
+    noise = _scale(noise, 0.12)
+    return _mix(sweep, noise)
+
+
+def sfx_throw():
+    """Lanzamiento del cepo: tono ascendente corto."""
+    n = int(SR * 0.18)
+    out = [0.0] * n
+    phase = 0.0
+    for i in range(n):
+        t = i / n
+        f = 200 + 600 * t   # 200→800 Hz
+        phase += 2 * math.pi * f / SR
+        out[i] = 1.0 if (phase % (2*math.pi)) < math.pi * 0.4 else -1.0
+    _adsr(out, 0.002, 0.03, 0.5, 0.06)
+    return _scale(out, 0.18)
+
+
+def sfx_click():
+    """Click metálico (cepo cerrándose)."""
+    n = int(SR * 0.06)
+    body = _square(900, n, duty=0.25)
+    _adsr(body, 0.001, 0.01, 0.3, 0.03)
+    body = _scale(body, 0.20)
+    nz = _noise(int(SR * 0.02))
+    _adsr(nz, 0.001, 0.005, 0.3, 0.01)
+    nz = _scale(nz, 0.18)
+    return body + [0.0] * 50 + nz
+
+
 def sfx_encounter():
     """Pre-combate dramático: 2 sweeps exponenciales + tremolo sostenido alto.
     Duración total ~1.0 s para sincronizar con la transición visual."""
@@ -874,6 +918,9 @@ SFX = {
     'door':      sfx_door,
     'heal':      sfx_heal,
     'select':    sfx_select,
+    'attack':    sfx_attack,
+    'throw':     sfx_throw,
+    'click':     sfx_click,
 }
 
 

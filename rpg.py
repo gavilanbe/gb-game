@@ -2820,6 +2820,11 @@ class Battle:
         self.bag_menu = None
         self.team_menu = None
         self.evolve_scene = None
+        # Animaciones cortas
+        self.attack_anim_t = 0       # timestamp del jab
+        self.attack_anim_player = True  # quién lanza el jab
+        self.throw_anim_t = 0        # animación de cepo lanzado
+        self.throw_anim_caught = False  # éxito de captura (parpadeo dentro)
         # registro automático de bestiario
         for fb in self.foe_team:
             state.seen.add(fb.species)
@@ -2834,6 +2839,8 @@ class Battle:
     def queue_attack(self, attacker, target, move_key, target_is_player):
         m = MOVES[move_key]
         self.queued.append(('msg', f"{attacker.name} USA {m['name']}!"))
+        # Tras el mensaje, animar el "jab" del atacante
+        self.queued.append(('attack_anim', not target_is_player))
         if move_key == 'gruñido':
             target.debuff += 1
             self.queued.append(('msg', f"BAJA EL ATAQUE DE {target.name}!"))
@@ -3115,6 +3122,11 @@ class Battle:
                 self.evolve_scene = EvolutionScene(beast, new_sp, after=_after)
                 self.mode = 'EVOLVE'
                 return
+            elif kind == 'attack_anim':
+                self.attack_anim_t = time.time()
+                self.attack_anim_player = ev[1]
+                play_sfx('attack')
+                continue
             elif kind == 'inflict_status':
                 target_is_player, status = ev[1], ev[2]
                 target = self.player_beast if target_is_player else self.foe
@@ -3195,14 +3207,31 @@ class Battle:
             buf[78][x] = 3
             buf[79][x] = 2
 
-        # Sprites
+        # Sprites + animación de jab
         foe_sprite = CREATURE_SPRITES[self.foe.species]['front']
         my_sprite  = CREATURE_SPRITES[self.player_beast.species]['back']
         flash_now = (self.flash > 0 and (self.flash // 2) % 2 == 0)
+        # Calcula offset si hay jab activo
+        jab_dx, jab_dy = 0, 0
+        ja_t = time.time() - self.attack_anim_t if self.attack_anim_t else 999
+        if 0 <= ja_t < 0.28:
+            # 0..0.14: avanza en diagonal hacia el rival; 0.14..0.28: vuelve
+            phase = ja_t / 0.14 if ja_t < 0.14 else (0.28 - ja_t) / 0.14
+            mag = int(phase * 8)  # max 8 px
+            if self.attack_anim_player:
+                jab_dx, jab_dy = mag, -mag    # jugador embiste arriba-derecha
+            else:
+                jab_dx, jab_dy = -mag, mag    # enemigo embiste abajo-izquierda
+        # Foe (top-right)
+        foe_off_x = jab_dx if not self.attack_anim_player else 0
+        foe_off_y = jab_dy if not self.attack_anim_player else 0
         if not flash_now:
-            put_sprite(buf, SW - 50, 4, foe_sprite)
+            put_sprite(buf, SW - 50 + foe_off_x, 4 + foe_off_y, foe_sprite)
+        # Player back (bottom-left)
         sx = 6 + (random.randint(-1, 1) if self.shake > 0 else 0)
-        put_sprite(buf, sx, 44, my_sprite)
+        my_off_x = jab_dx if self.attack_anim_player else 0
+        my_off_y = jab_dy if self.attack_anim_player else 0
+        put_sprite(buf, sx + my_off_x, 44 + my_off_y, my_sprite)
         if self.shake > 0: self.shake -= 1
         if self.flash > 0: self.flash -= 1
 
