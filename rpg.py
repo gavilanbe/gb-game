@@ -1916,21 +1916,35 @@ class MainMenu:
 
 
 class TeamMenu:
-    """Lista del equipo con HP bars. A: detalle. B: volver."""
+    """Lista del equipo con HP bars.
 
-    def __init__(self, state):
+    Modo overworld: A abre TeamDetail. B vuelve.
+    Modo batalla: A intenta cambiar al fámulo seleccionado (consume turno).
+                  Si `forced=True` (tras KO) no se puede salir con B.
+    """
+
+    def __init__(self, state, in_battle=False, battle=None, forced=False):
         self.state = state
         self.idx = 0
         self.detail = None
+        self.in_battle = in_battle
+        self.battle = battle
+        self.forced = forced
+        self.msg = None
 
     def tick(self, key):
+        if self.msg:
+            self.msg.tick(key)
+            if self.msg.done:
+                self.msg = None
+            return False
         if self.detail:
             if self.detail.tick(key):
                 self.detail = None
             return False
         n = len(self.state.team)
         if n == 0:
-            if key == 'B':
+            if key == 'B' and not self.forced:
                 play_sfx('cancel'); return True
             return False
         if key == 'UP':
@@ -1939,8 +1953,23 @@ class TeamMenu:
             self.idx = (self.idx + 1) % n; play_sfx('cursor')
         elif key == 'A':
             play_sfx('confirm')
-            self.detail = TeamDetail(self.state.team[self.idx])
+            if self.in_battle:
+                chosen = self.state.team[self.idx]
+                if chosen is self.battle.player_beast:
+                    self.msg = Dialog([f"¡{chosen.name} YA ESTA FUERA!"])
+                elif chosen.hp <= 0:
+                    self.msg = Dialog([f"{chosen.name} NO TIENE FUERZAS."])
+                else:
+                    self.battle.switch_to(self.idx)
+                    return True
+            else:
+                self.detail = TeamDetail(self.state.team[self.idx])
         elif key == 'B':
+            if self.forced:
+                # No se puede cancelar: necesitas elegir a alguien vivo
+                self.msg = Dialog(["¡DEBES ELEGIR",
+                                   "OTRO FAMULO!"])
+                return False
             play_sfx('cancel')
             return True
         return False
@@ -1950,16 +1979,21 @@ class TeamMenu:
             self.detail.render(buf)
             return
         draw_box(buf, 2, 2, SW - 4, SH - 4, fill=0, border=3)
-        put_text(buf, 8, 6, 'EQUIPO')
+        title = 'CAMBIAR FAMULO' if self.in_battle else 'EQUIPO'
+        put_text(buf, 8, 6, title)
         if not self.state.team:
             put_text(buf, 8, 22, 'NO TIENES FAMULOS.')
-            put_text(buf, 8, SH - 12, 'B: VOLVER')
+            if not self.forced:
+                put_text(buf, 8, SH - 12, 'B: VOLVER')
             return
+        active = (self.battle.player_beast if self.in_battle and self.battle
+                  else None)
         for i, b in enumerate(self.state.team):
             y = 18 + i * 11
             if i == self.idx:
                 put_text(buf, 5, y, '►')
-            put_text(buf, 12, y, f'{b.name:<7}')
+            marker = '*' if b is active else ' '
+            put_text(buf, 12, y, f'{marker}{b.name:<6}')
             put_text(buf, 58, y, f'NV{b.level:>2}')
             bx = 80; by = y + 2; bw = 30; bh = 3
             for x in range(bx - 1, bx + bw + 1):
@@ -1969,7 +2003,13 @@ class TeamMenu:
             fill_rect(buf, bx, by, bw, bh, 0)
             pct = b.hp / b.max_hp if b.max_hp else 0
             fill_rect(buf, bx, by, int(bw * pct), bh, 3)
-        put_text(buf, 8, SH - 12, 'A:VER  B:VOLVER')
+        if self.in_battle:
+            hint = 'A:CAMBIAR' if not self.forced else 'ELIGE UNO'
+        else:
+            hint = 'A:VER  B:VOLVER'
+        put_text(buf, 8, SH - 12, hint)
+        if self.msg:
+            self.msg.render(buf)
 
 
 class TeamDetail:
@@ -2159,6 +2199,7 @@ class Battle:
         self.intro_phase = 0
         self.intro_t = time.time()
         self.bag_menu = None
+        self.team_menu = None
 
     # --- helpers -------------------------------------------------
     def queue_msg(self, text):
@@ -2224,6 +2265,23 @@ class Battle:
             self.queued.append(('msg', "¡SE ESCAPO!"))
             self.queued.append(('foe_turn_after_item', None))
 
+    def switch_to(self, idx, forced=False):
+        """Cambia el fámulo activo al team[idx]. Si `forced`, no consume turno
+        (es obligatorio tras KO). En caso normal, el enemigo ataca."""
+        old = self.player_beast
+        # Intercambio para que team[0] sea siempre el activo
+        self.state.team[0], self.state.team[idx] = self.state.team[idx], self.state.team[0]
+        self.player_beast = self.state.team[0]
+        self.player_hp_anim = self.player_beast.hp
+        old.debuff = 0   # se resetea al retirar (tradición gen 1)
+        if forced:
+            self.queue_msg(f"¡ADELANTE, {self.player_beast.name}!")
+        else:
+            self.queue_msg(f"¡{old.name} VUELVE!")
+            self.queue_msg(f"¡ADELANTE, {self.player_beast.name}!")
+            if self.foe.hp > 0:
+                self.queued.append(('foe_turn_after_item', None))
+
     # --- input principal -----------------------------------------
     def tick(self, key):
         if self.mode == 'INTRO':
@@ -2250,6 +2308,14 @@ class Battle:
                 else:
                     self.mode = 'MENU'
             return
+        if self.mode == 'SWITCH':
+            if self.team_menu.tick(key):
+                self.team_menu = None
+                if self.queued:
+                    self.process_queue()
+                else:
+                    self.mode = 'MENU'
+            return
         if self.mode == 'MENU':
             if key == 'UP' or key == 'DOWN':
                 self.menu_idx ^= 2
@@ -2265,10 +2331,14 @@ class Battle:
                 elif self.menu_idx == 1: # OBJETO
                     self.bag_menu = BagMenu(self.state, in_battle=True, battle=self)
                     self.mode = 'BAG'
-                elif self.menu_idx == 2: # EQUIPO
-                    self.dialog = Dialog([f"{self.player_beast.name} NV.{self.player_beast.level}",
-                                          f"PV {self.player_beast.hp}/{self.player_beast.max_hp}"])
-                    self.mode = 'MSG'
+                elif self.menu_idx == 2: # EQUIPO (cambiar fámulo)
+                    if len(self.state.team) <= 1:
+                        self.dialog = Dialog(["NO TIENES OTROS FAMULOS."])
+                        self.mode = 'MSG'
+                    else:
+                        self.team_menu = TeamMenu(self.state, in_battle=True,
+                                                  battle=self, forced=False)
+                        self.mode = 'SWITCH'
                 elif self.menu_idx == 3: # HUIR
                     if self.is_trainer:
                         self.dialog = Dialog(["¡NO PUEDES HUIR!"])
@@ -2319,7 +2389,13 @@ class Battle:
                 if target_is_player and self.player_beast.hp <= 0:
                     play_sfx('faint')
                     self.queued.insert(0, ('msg', f"¡{self.player_beast.name} SE HA DEBILITADO!"))
-                    self.queued.insert(1, ('lose', None))
+                    # ¿Quedan otros fámulos vivos?
+                    alive = any(i > 0 and b.hp > 0
+                                for i, b in enumerate(self.state.team))
+                    if alive:
+                        self.queued.insert(1, ('forced_switch', None))
+                    else:
+                        self.queued.insert(1, ('lose', None))
                 elif (not target_is_player) and self.foe.hp <= 0:
                     play_sfx('faint')
                     # XP por cada KO (para combates multi-fámulo)
@@ -2359,6 +2435,12 @@ class Battle:
                     self.queued.append(('check_then_player_noop', None))
             elif kind == 'check_then_player_noop':
                 pass  # nada, ya se resolvió check_ko del ataque enemigo
+            elif kind == 'forced_switch':
+                # Obligatorio tras KO: abre menú sin cancelación posible
+                self.team_menu = TeamMenu(self.state, in_battle=True,
+                                          battle=self, forced=True)
+                self.mode = 'SWITCH'
+                return
             elif kind == 'check_then_foe':
                 if self.foe.hp > 0:
                     self.foe_turn()
@@ -2396,6 +2478,9 @@ class Battle:
         # Si estamos en BAG, la mochila ocupa la pantalla completa
         if self.mode == 'BAG' and self.bag_menu:
             self.bag_menu.render(buf)
+            return
+        if self.mode == 'SWITCH' and self.team_menu:
+            self.team_menu.render(buf)
             return
         # fondo: dos plataformas
         fill_rect(buf, 0, 0, SW, SH, 0)
