@@ -393,25 +393,27 @@ def _sp(s):
     return out
 
 # Protagonista estilo RPG-GB · gorra con visera, pelo lados, cara
-# centrada, cuerpo y zapatos definidos. Diseño original, 4 colores:
-#   `#` = 3 darkest  → gorra, contornos, ropa oscura, zapatos
-#   `o` = 2 medium   → pelo, cuerpo (camiseta), brazos
-#   `.` = 1 light    → cara/skin
+# centrada, cuerpo y zapatos definidos.
+# Esquema de color elegido para evitar el "halo verde":
+#   `#` = 3 darkest  → gorra, contornos, ropa oscura, ojos, zapatos
+#   `o` = 2 medium   → pelo y cara (mismo tono = piel oscura GB)
+#   `.` = 1 light    → SÓLO interior de la camiseta (queda enmarcado
+#                       por brazos oscuros, así no parece halo)
 PLAYER = {
     ('down', 0): _sp("""
 .....######.....
 ....########....
+..############..
 ...##oooooo##...
-...############.
-...#........#...
-...#.##..##.#...
-...#........#...
-...##......##...
-..####oooo####..
-.##oo######oo##.
-.#oo########oo#.
-.#oo########oo#.
-..####oooo####..
+...#o##oo##o#...
+...#oooooooo#...
+...##oooooo##...
+..############..
+..##........##..
+..##........##..
+..##........##..
+..##........##..
+..############..
 ...##......##...
 ...##......##...
 ..####....####..
@@ -419,35 +421,35 @@ PLAYER = {
     ('down', 1): _sp("""
 .....######.....
 ....########....
+..############..
 ...##oooooo##...
-...############.
-...#........#...
-...#.##..##.#...
-...#........#...
+...#o##oo##o#...
+...#oooooooo#...
+...##oooooo##...
+..############..
+..##........##..
+..##........##..
+..##........##..
+..##........##..
+..############..
 ...##......##...
-..####oooo####..
-.##oo######oo##.
-.#oo########oo#.
-.#oo########oo#.
-..####oooo####..
 ...##......##...
-..####....####..
-.####.......##..
+...####..####...
 """),
     ('up', 0): _sp("""
 .....######.....
 ....########....
+..############..
 ...##oooooo##...
-...############.
+...#oooooooo#...
+...#oooooooo#...
 ...##oooooo##...
-...##oooooo##...
-...##oooooo##...
-...##oooooo##...
-..####oooo####..
-.##oo######oo##.
-.#oo########oo#.
-.#oo########oo#.
-..####oooo####..
+..############..
+..##........##..
+..##........##..
+..##........##..
+..##........##..
+..############..
 ...##......##...
 ...##......##...
 ..####....####..
@@ -455,35 +457,35 @@ PLAYER = {
     ('up', 1): _sp("""
 .....######.....
 ....########....
+..############..
 ...##oooooo##...
-...############.
+...#oooooooo#...
+...#oooooooo#...
 ...##oooooo##...
-...##oooooo##...
-...##oooooo##...
-...##oooooo##...
-..####oooo####..
-.##oo######oo##.
-.#oo########oo#.
-.#oo########oo#.
-..####oooo####..
+..############..
+..##........##..
+..##........##..
+..##........##..
+..##........##..
+..############..
 ...##......##...
-..####....####..
-.####.......##..
+...##......##...
+...####..####...
 """),
     ('left', 0): _sp("""
 .....######.....
 ....########....
+..############..
 ...##oooooo##...
-...############.
-...#........#...
-...#.##.....#...
-...#........#...
-...##......##...
-..####oooo####..
-.##oo######oo##.
-.#oo########oo#.
-.#oo########oo#.
-..####oooo####..
+...#o##oooooo#..
+...#oooooooo#...
+...##oooooo##...
+..############..
+..##........##..
+..##........##..
+..##........##..
+..##........##..
+..############..
 ...##......##...
 ...##......##...
 ..####....####..
@@ -491,35 +493,35 @@ PLAYER = {
     ('left', 1): _sp("""
 .....######.....
 ....########....
+..############..
 ...##oooooo##...
-...############.
-...#........#...
-...#.##.....#...
-...#........#...
+...#o##oooooo#..
+...#oooooooo#...
+...##oooooo##...
+..############..
+..##........##..
+..##........##..
+..##........##..
+..##........##..
+..############..
 ...##......##...
-..####oooo####..
-.##oo######oo##.
-.#oo########oo#.
-.#oo########oo#.
-..####oooo####..
 ...##......##...
-..####....####..
-.####.......##..
+...####..####...
 """),
     ('right', 0): _sp("""
 .....######.....
 ....########....
+..############..
 ...##oooooo##...
-...############.
-...#........#...
-...#.....##.#...
-...#........#...
-...##......##...
-..####oooo####..
-.##oo######oo##.
-.#oo########oo#.
-.#oo########oo#.
-..####oooo####..
+..#oooooo##o#...
+...#oooooooo#...
+...##oooooo##...
+..############..
+..##........##..
+..##........##..
+..##........##..
+..##........##..
+..############..
 ...##......##...
 ...##......##...
 ..####....####..
@@ -527,33 +529,160 @@ PLAYER = {
     ('right', 1): _sp("""
 .....######.....
 ....########....
+..############..
 ...##oooooo##...
-...############.
-...#........#...
-...#.....##.#...
-...#........#...
+..#oooooo##o#...
+...#oooooooo#...
+...##oooooo##...
+..############..
+..##........##..
+..##........##..
+..##........##..
+..##........##..
+..############..
 ...##......##...
-..####oooo####..
-.##oo######oo##.
-.#oo########oo#.
-.#oo########oo#.
-..####oooo####..
 ...##......##...
-..####....####..
-.####.......##..
+...####..####...
 """),
 }
 
-# NPC genérico (estático). Pelo + cara con ojos oscuros visibles.
+# --- NPCs con identidad visual distinta ---
+# Convención de colores compartida con PLAYER:
+#   `#` = 3 darkest (contornos / ropa oscura / detalles)
+#   `o` = 2 medium  (pelo, piel, cuerpo medio)
+#   `.` = 1 light   (ropa clara, pelo cano, bata blanca)
+
+# Vecino genérico · señor más ancho, sin gorra, pelo simple.
 NPC_STATIC = _sp("""
+xxx########xxxxx
+xx##oooooo##xxxx
+xx##oooooo##xxxx
+xx#oo####oo#xxxx
+xx#o##oo##o#xxxx
+xx#oooooooo#xxxx
+xx##oo##oo##xxxx
+x####oooo####xxx
+.##............#
+.##............#
+.#............#x
+.#............#x
+.##..........##x
+xx####....####xx
+xxx##......##xxx
+xxx####..####xxx
+""")
+
+# Profesor ARCÓN · pelo cano (light), gafas (banda oscura),
+# bata blanca cubriendo todo el torso y los brazos.
+NPC_PROF = _sp("""
+xxxx########xxxx
+xxx##........##x
+xxx##........##x
+xxx##........##x
+xx#............#
+xx############.#
+xx#............#
+xx##........##.x
+xx############.x
+.##............#
+.#..############
+.#..############
+.#..############
+xx####....####xx
+xxx##......##xxx
+xxx####..####xxx
+""")
+
+# Rival · gorra al revés (visera atrás), un mechón asoma adelante.
+NPC_RIVAL = _sp("""
+xxxxx######xxxxx
+xxxx########....
+xxx############.
+xxx##oooooo##xxx
+xx#o##oo##o#xxxx
+xx#oooooooo#xxxx
+xx##oo##oo##xxxx
+x####oooo####xxx
+x##oo######oo##x
+x#oo########oo#x
+x#oo########oo#x
+x##oo######oo##x
+x####oooo####xxx
+xxx##......##xxx
+xxx##......##xxx
+xx####....####xx
+""")
+
+# Líder HELIA · sombrero de paja de ala muy ancha + 2 hojas.
+NPC_LEADER = _sp("""
+x##xxxxxxxxxx##x
+.##############x
+.##############x
+xxx##oooooo##xxx
+xx#oo####oo#xxxx
+xx#o##oo##o#xxxx
+xx#oooooooo#xxxx
+xx##oo##oo##xxxx
+x####....####xxx
+x#............#x
+x#............#x
+x#............#x
+x#............#x
+x#............#x
+x##..........##x
+xx####....####xx
+""")
+
+# Madre · pelo recogido en moño, vestido largo claro.
+NPC_MOM = _sp("""
+xxxxxxx##xxxxxxx
 xxxx########xxxx
 xxx##oooooo##xxx
-xxx##oooooo##xxx
-xx##oo####oo##xx
-xx#oo######oo#xx
-xx#oo##oo##oo#xx
-xx#oooooooooo#xx
 xx##oooooooo##xx
+xx#oo####oo##xxx
+xx#o##oo##o##xxx
+xx#oooooooo##xxx
+xx##oooooo##xxxx
+x####oooo####xxx
+x..############x
+x..############x
+x...##########.x
+x...##########.x
+x...##########.x
+xx############xx
+xx####....####xx
+""")
+
+# Tendero · gorro de mercader plano, delantal claro con bolsillos.
+NPC_SHOP = _sp("""
+xxx############x
+xx##oooooooo##xx
+xxx##########xxx
+xxx##oooooo##xxx
+xx#o##oo##o#xxxx
+xx#oooooooo#xxxx
+xx##oo##oo##xxxx
+x####oooo####xxx
+x##............#
+x#..############
+x#..####ooo#####
+x#..####ooo#####
+x#..############
+xx####....####xx
+xxx##......##xxx
+xxx####..####xxx
+""")
+
+# Minero MAURO · casco con linterna frontal.
+NPC_MINER = _sp("""
+xxxxx######xxxxx
+xxxx##oooo##xxxx
+xxx############x
+xxx############x
+xxx##oooooo##xxx
+xx#oo####oo##xxx
+xx#o##oo##o##xxx
+xx#oooooooo##xxx
 x####oooooo####x
 x##oooooooooo##x
 x#oo########oo#x
@@ -561,66 +690,6 @@ x##oo######oo##x
 xx##oo####oo##xx
 xxx####xx####xxx
 xxx##oo##oo##xxx
-xxx####xx####xxx
-""")
-
-# Profesor: con bata clara (interior cuerpo color 0/light).
-NPC_PROF = _sp("""
-xxxx########xxxx
-xxx##oooooo##xxx
-xxx##oooooo##xxx
-xx##oo####oo##xx
-xx#oo##oo##oo#xx
-xx#oo######oo#xx
-xx#oooooooooo#xx
-xx##oooooooo##xx
-x####xxxxxx####x
-x##oo######oo##x
-x##oo######oo##x
-x##oo######oo##x
-xx####oooo####xx
-xxx####xx####xxx
-xxx##oo##oo##xxx
-xxx####xx####xxx
-""")
-
-# Rival: silueta similar al jugador pero gorra al revés.
-NPC_RIVAL = _sp("""
-xxxxx######xxxxx
-xxxx########xxxx
-xxx##oooooo##xxx
-xxx##########xxx
-xx##oo####oo##xx
-xx#oo##oo##oo#xx
-xx#oooooooooo#xx
-xx####oooo####xx
-x##oooooooooo##x
-x#oo########oo#x
-x#oo########oo#x
-x##oo######oo##x
-xx##oo####oo##xx
-xxx####xx####xxx
-xxx##oo##oo##xxx
-xxx####xx####xxx
-""")
-
-# Líder HELIA · cofia con hoja arriba, túnica larga.
-NPC_LEADER = _sp("""
-xxxxxxx##xxxxxxx
-xxx########xxxxx
-xx##oooooo##xxxx
-xx##oooooo##xxxx
-xx#oo####oo##xxx
-xx#oo#oo#oo##xxx
-xx#oooooooo##xxx
-xx##oooooo###xxx
-x####oooo#####xx
-x##oooooooooo##x
-x#oo########oo#x
-x##oo######oo##x
-xx##oooooooo##xx
-xx##oooooooo##xx
-xx####oooo####xx
 xxx####xx####xxx
 """)
 
@@ -1712,7 +1781,7 @@ def build_maps():
     home = GameMap('home', MAP_HOME_INTERIOR,
         warps={(11, 14): ('town', 4, 5, 'down')},
         npcs=[
-            {'x': 16, 'y': 6, 'sprite': 'static', 'facing': 'down',
+            {'x': 16, 'y': 6, 'sprite': 'mom', 'facing': 'down',
              'name':'MADRE',
              'lines': [
                 "¿VAS A SALIR, {p}?",
@@ -1754,7 +1823,7 @@ def build_maps():
              'lines': ["BIENVENIDO A VILLA BREZO.",
                        "POR EL SENDERO DEL SUR",
                        "VERAS BICHOS EN LA HIERBA."]},
-            {'x': 20, 'y': 6, 'sprite': 'static', 'facing': 'down',
+            {'x': 20, 'y': 6, 'sprite': 'shop', 'facing': 'down',
              'name':'TENDERO', 'event':'shop',
              'lines': ["¡BIENVENIDO!",
                        "TENGO LO NECESARIO",
@@ -1766,7 +1835,7 @@ def build_maps():
     rival_home = GameMap('rival_home', MAP_HOME_INTERIOR,
         warps={(11, 14): ('town', 7, 12, 'down')},
         npcs=[
-            {'x': 16, 'y': 6, 'sprite': 'static', 'facing': 'down',
+            {'x': 16, 'y': 6, 'sprite': 'mom', 'facing': 'down',
              'name':'HERMANA',
              'lines': ["MI HERMANO {r} HA SALIDO",
                        "HACIA EL SENDERO. ¡QUE BRUTO!"]},
@@ -1813,7 +1882,7 @@ def build_maps():
             (9, 0): ('route', 10, 17, 'up'),
         },
         npcs=[
-            {'x': 16, 'y': 8, 'sprite': 'static', 'facing': 'down',
+            {'x': 16, 'y': 8, 'sprite': 'miner', 'facing': 'down',
              'name': 'MAURO', 'event': 'miner_battle',
              'lines': [
                 "¡EH, FORASTERO!",
@@ -1926,7 +1995,8 @@ def render_overworld(buf, state, gm, anim_frame):
         nvy = n['y'] - cy
         if -2 <= nvx < VW and -2 <= nvy < VH:
             sprite = {'static':NPC_STATIC, 'prof':NPC_PROF, 'rival':NPC_RIVAL,
-                      'leader':NPC_LEADER}[n['sprite']]
+                      'leader':NPC_LEADER, 'mom':NPC_MOM, 'shop':NPC_SHOP,
+                      'miner':NPC_MINER}[n['sprite']]
             # sombra
             sh_y = nvy * TS + 12
             for sx in range(nvx * TS + 4, nvx * TS + 12):
