@@ -3397,196 +3397,246 @@ class Battle:
                     self.player_turn(self.move_idx)
                     self.process_queue()
 
+    # ----------------------------------------------------------------
+    # Cola de eventos del combate
+    # ----------------------------------------------------------------
+    # process_queue dispatchea cada evento (tupla cuyo [0] es el `kind`)
+    # al método _h_<kind>. Cada handler retorna True si la cola debe
+    # pausarse (animación o input requeridos) o None para seguir
+    # consumiendo eventos sin redibujado intermedio.
+    #
+    # Añadir un evento nuevo: define `def _h_<kind>(self, ev)` y mete
+    # 'kind': _h_<kind> en _HANDLERS al final de la clase.
     def process_queue(self):
         while self.queued:
             ev = self.queued.pop(0)
             kind = ev[0]
-            if kind == 'msg':
-                self.dialog = Dialog([ev[1]])
-                self.mode = 'MSG'
-                return
-            elif kind == 'damage':
-                target_is_player, dmg, eff = ev[1], ev[2], ev[3]
-                if target_is_player:
-                    self.player_beast.hp = max(0, self.player_beast.hp - dmg)
-                    self.shake = 6
-                    play_sfx('damage')
-                else:
-                    self.foe.hp = max(0, self.foe.hp - dmg)
-                    self.flash = 4
-                    play_sfx('super' if eff > 1.0 else 'hit')
-            elif kind == 'check_ko':
-                target_is_player = ev[1]
-                if target_is_player and self.player_beast.hp <= 0:
-                    self._cancel_pending_player_action()
-                    play_sfx('faint')
-                    self.queued.insert(0, ('msg', f"¡{self.player_beast.name} SE HA DEBILITADO!"))
-                    # ¿Quedan otros fámulos vivos?
-                    alive = any(i > 0 and b.hp > 0
-                                for i, b in enumerate(self.state.team))
-                    if alive:
-                        self.queued.insert(1, ('forced_switch', None))
-                    else:
-                        self.queued.insert(1, ('lose', None))
-                elif (not target_is_player) and self.foe.hp <= 0:
-                    play_sfx('faint')
-                    self.foe_fainted_visual = True
-                    self.foe_faint_t = time.time()
-                    # XP por cada KO (para combates multi-fámulo)
-                    xp = calc_xp_reward(self.foe, is_trainer=self.is_trainer)
-                    old_lvl = self.player_beast.level
-                    xp_msgs, evolves_to, learn_moves = self.player_beast.gain_xp(xp)
-                    if self.player_beast.level > old_lvl:
-                        play_sfx('levelup')
-                    has_next = (self.is_trainer and
-                                self.foe_idx + 1 < len(self.foe_team))
-                    events = [('msg', f"¡{self.foe.name} SE HA DEBILITADO!")]
-                    events += [('msg', m) for m in xp_msgs]
-                    events += [('learn_move', self.player_beast, mk)
-                               for mk in learn_moves]
-                    if evolves_to:
-                        events.append(('evolve', self.player_beast, evolves_to))
-                    events.append(('next_foe', None) if has_next else ('win', None))
-                    for i, e in enumerate(events):
-                        self.queued.insert(i, e)
-            elif kind == 'next_foe':
-                # Saca el siguiente fámulo del entrenador
-                self.foe_idx += 1
-                self.foe = self.foe_team[self.foe_idx]
-                self.foe_hp_anim = self.foe.max_hp
-                self.foe_send_needs_player = False
-                self.foe_send_show_trainer = False
-                self.foe_fainted_visual = False
-                self.foe_faint_t = 0
-                self.dialog = Dialog([f"¡{self.trainer_name} SACA A {self.foe.name}!"])
-                self.intro_t = time.time()
-                self.mode = 'FOE_SEND'
-                play_sfx('throw')
-                return
-            elif kind == 'catch_success':
-                self.caught_success = True
-                play_music('capture_fanfare', loop=False)
-                captured = Beast(self.foe.species, self.foe.level,
-                                 hp=max(1, self.foe.hp))
-                self.state.caught.add(captured.species)
-                if len(self.state.team) < 6:
-                    self.state.team.append(captured)
-                    self.queued.append(('msg',
-                        f"{captured.name} ENTRA EN TU EQUIPO."))
-                else:
-                    self.state.box.append(captured)
-                    self.queued.append(('msg', "EQUIPO LLENO."))
-                    self.queued.append(('msg',
-                        f"{captured.name} VA A LA CAJA DEL PC."))
-                self.queued.append(('end_run', None))
-                continue
-            elif kind == 'foe_turn_after_item':
-                if self.foe.hp > 0 and self.player_beast.hp > 0:
-                    self.foe_turn()
-                    self.queued.append(('check_then_player_noop', None))
-            elif kind == 'check_then_player_noop':
-                pass  # nada, ya se resolvió check_ko del ataque enemigo
-            elif kind == 'forced_switch':
-                # Obligatorio tras KO: abre menú sin cancelación posible
-                self.team_menu = TeamMenu(self.state, in_battle=True,
-                                          battle=self, forced=True)
-                self.mode = 'SWITCH'
-                return
-            elif kind == 'learn_move':
-                beast, move_key = ev[1], ev[2]
-                known = {mk for mk, _ in beast.moves}
-                if move_key in known:
-                    continue
-                if len(beast.moves) < 4:
-                    beast.moves.append([move_key, MOVES[move_key]['pp']])
-                    self.queued.insert(0, ('msg',
-                        f"¡{beast.name} APRENDE {MOVES[move_key]['name']}!"))
-                    continue
-                self.learn_menu = LearnMoveMenu(beast, move_key)
-                self.mode = 'LEARN_MOVE'
-                return
-            elif kind == 'evolve':
-                beast, new_sp = ev[1], ev[2]
-                old_name = beast.name
-                def _after(cancelled, b=beast, new=new_sp, old=old_name):
-                    if cancelled:
-                        self.queued.insert(0,
-                            ('msg', f"¡{old} NO EVOLUCIONA!"))
-                    else:
-                        self.queued.insert(0,
-                            ('msg', f"¡{old} EVOLUCIONA EN {b.name}!"))
-                self.evolve_scene = EvolutionScene(beast, new_sp, after=_after)
-                self.mode = 'EVOLVE'
-                return
-            elif kind == 'attack_anim':
-                self.attack_anim_t = time.time()
-                self.attack_anim_player = ev[1]
-                self.attack_anim_move = ev[2] if len(ev) > 2 else 'embiste'
-                self.attack_anim_target_is_player = ev[3] if len(ev) > 3 else (not ev[1])
-                play_sfx('attack')
-                continue
-            elif kind == 'throw_anim':
-                # Arranca animación bloqueante; el modo THROW_ANIM
-                # consume tiempo y al terminar continúa la cola.
-                self.throw_anim_t = time.time()
-                play_sfx('throw')
-                self.mode = 'THROW_ANIM'
-                return
-            elif kind == 'inflict_status':
-                target_is_player, status = ev[1], ev[2]
-                target = self.player_beast if target_is_player else self.foe
-                if target.status is None:
-                    target.status = status
-                    label = {'PSN': 'ENVENENADO', 'BRN': 'QUEMADO'}[status]
-                    self.queued.insert(0, ('msg', f"¡{target.name} QUEDA {label}!"))
-            elif kind == 'status_damage':
-                is_player, dmg = ev[1], ev[2]
-                target = self.player_beast if is_player else self.foe
-                if target.hp > 0:
-                    target.hp = max(0, target.hp - dmg)
-                    if is_player: self.shake = 4
-                    else:         self.flash = 3
-                    play_sfx('damage')
-            elif kind == 'check_then_foe':
-                if self.foe.hp > 0 and self.player_beast.hp > 0:
-                    self.foe_turn()
-            elif kind == 'check_then_player':
-                if self.player_beast.hp > 0 and self.foe.hp > 0:
-                    mk = ev[1]
-                    self.queue_attack(self.player_beast, self.foe, mk, target_is_player=False)
-            elif kind == 'win':
-                if self.is_trainer:
-                    play_music('trainer_victory')
-                    self.dialog = Dialog(self._trainer_defeat_lines())
-                    self.intro_t = time.time()
-                    self.mode = 'TRAINER_WIN'
-                    return
-                else:
-                    # Los salvajes normales no disparan fanfarria de victoria.
-                    # Captura y subida de nivel ya tienen su propio feedback.
-                    pass
-                self.queued.append(('end', None))
-                continue
-            elif kind == 'lose':
-                self.queued.append(('msg', "TE QUEDAS SIN FAMULOS..."))
-                self.queued.append(('msg', "...REGRESAS A CASA SIN FUERZAS."))
-                self.queued.append(('end_lose', None))
-                continue
-            elif kind == 'end':
-                self.mode = 'DONE'
-                self.result = 'win'
-                return
-            elif kind == 'end_lose':
-                self.mode = 'DONE'
-                self.result = 'lose'
-                return
-            elif kind == 'end_run':
-                self.mode = 'DONE'
-                self.result = 'caught' if self.caught_success else 'run'
+            handler = self._HANDLERS.get(kind)
+            if handler is None:
+                raise ValueError(f"unknown battle event: {kind!r}")
+            if handler(self, ev):
                 return
         # cola vacía: si nadie KO, vuelve a menú
         if self.player_beast.hp > 0 and self.foe.hp > 0:
             self.mode = 'MENU'
+
+    # ---- handlers (todos: ev es la tupla original; True = pausa) ----
+    def _h_msg(self, ev):
+        self.dialog = Dialog([ev[1]])
+        self.mode = 'MSG'
+        return True
+
+    def _h_damage(self, ev):
+        target_is_player, dmg, eff = ev[1], ev[2], ev[3]
+        if target_is_player:
+            self.player_beast.hp = max(0, self.player_beast.hp - dmg)
+            self.shake = 6
+            play_sfx('damage')
+        else:
+            self.foe.hp = max(0, self.foe.hp - dmg)
+            self.flash = 4
+            play_sfx('super' if eff > 1.0 else 'hit')
+
+    def _h_check_ko(self, ev):
+        target_is_player = ev[1]
+        if target_is_player and self.player_beast.hp <= 0:
+            self._cancel_pending_player_action()
+            play_sfx('faint')
+            self.queued.insert(0, ('msg', f"¡{self.player_beast.name} SE HA DEBILITADO!"))
+            alive = any(i > 0 and b.hp > 0
+                        for i, b in enumerate(self.state.team))
+            self.queued.insert(1, ('forced_switch', None) if alive else ('lose', None))
+            return
+        if (not target_is_player) and self.foe.hp <= 0:
+            play_sfx('faint')
+            self.foe_fainted_visual = True
+            self.foe_faint_t = time.time()
+            xp = calc_xp_reward(self.foe, is_trainer=self.is_trainer)
+            old_lvl = self.player_beast.level
+            xp_msgs, evolves_to, learn_moves = self.player_beast.gain_xp(xp)
+            if self.player_beast.level > old_lvl:
+                play_sfx('levelup')
+            has_next = (self.is_trainer and
+                        self.foe_idx + 1 < len(self.foe_team))
+            events = [('msg', f"¡{self.foe.name} SE HA DEBILITADO!")]
+            events += [('msg', m) for m in xp_msgs]
+            events += [('learn_move', self.player_beast, mk) for mk in learn_moves]
+            if evolves_to:
+                events.append(('evolve', self.player_beast, evolves_to))
+            events.append(('next_foe', None) if has_next else ('win', None))
+            for i, e in enumerate(events):
+                self.queued.insert(i, e)
+
+    def _h_next_foe(self, ev):
+        self.foe_idx += 1
+        self.foe = self.foe_team[self.foe_idx]
+        self.foe_hp_anim = self.foe.max_hp
+        self.foe_send_needs_player = False
+        self.foe_send_show_trainer = False
+        self.foe_fainted_visual = False
+        self.foe_faint_t = 0
+        self.dialog = Dialog([f"¡{self.trainer_name} SACA A {self.foe.name}!"])
+        self.intro_t = time.time()
+        self.mode = 'FOE_SEND'
+        play_sfx('throw')
+        return True
+
+    def _h_catch_success(self, ev):
+        self.caught_success = True
+        play_music('capture_fanfare', loop=False)
+        captured = Beast(self.foe.species, self.foe.level,
+                         hp=max(1, self.foe.hp))
+        self.state.caught.add(captured.species)
+        if len(self.state.team) < 6:
+            self.state.team.append(captured)
+            self.queued.append(('msg', f"{captured.name} ENTRA EN TU EQUIPO."))
+        else:
+            self.state.box.append(captured)
+            self.queued.append(('msg', "EQUIPO LLENO."))
+            self.queued.append(('msg', f"{captured.name} VA A LA CAJA DEL PC."))
+        self.queued.append(('end_run', None))
+
+    def _h_foe_turn_after_item(self, ev):
+        if self.foe.hp > 0 and self.player_beast.hp > 0:
+            self.foe_turn()
+            self.queued.append(('check_then_player_noop', None))
+
+    def _h_check_then_player_noop(self, ev):
+        # check_ko del ataque enemigo ya se resolvió; nada que hacer.
+        pass
+
+    def _h_forced_switch(self, ev):
+        # Obligatorio tras KO: abre menú sin cancelación posible
+        self.team_menu = TeamMenu(self.state, in_battle=True,
+                                  battle=self, forced=True)
+        self.mode = 'SWITCH'
+        return True
+
+    def _h_learn_move(self, ev):
+        beast, move_key = ev[1], ev[2]
+        known = {mk for mk, _ in beast.moves}
+        if move_key in known:
+            return
+        if len(beast.moves) < 4:
+            beast.moves.append([move_key, MOVES[move_key]['pp']])
+            self.queued.insert(0, ('msg',
+                f"¡{beast.name} APRENDE {MOVES[move_key]['name']}!"))
+            return
+        self.learn_menu = LearnMoveMenu(beast, move_key)
+        self.mode = 'LEARN_MOVE'
+        return True
+
+    def _h_evolve(self, ev):
+        beast, new_sp = ev[1], ev[2]
+        old_name = beast.name
+
+        def _after(cancelled, b=beast, new=new_sp, old=old_name):
+            if cancelled:
+                self.queued.insert(0, ('msg', f"¡{old} NO EVOLUCIONA!"))
+            else:
+                self.queued.insert(0, ('msg', f"¡{old} EVOLUCIONA EN {b.name}!"))
+
+        self.evolve_scene = EvolutionScene(beast, new_sp, after=_after)
+        self.mode = 'EVOLVE'
+        return True
+
+    def _h_attack_anim(self, ev):
+        self.attack_anim_t = time.time()
+        self.attack_anim_player = ev[1]
+        self.attack_anim_move = ev[2] if len(ev) > 2 else 'embiste'
+        self.attack_anim_target_is_player = ev[3] if len(ev) > 3 else (not ev[1])
+        play_sfx('attack')
+
+    def _h_throw_anim(self, ev):
+        # Animación bloqueante; el modo THROW_ANIM consume tiempo
+        # y al terminar continúa la cola.
+        self.throw_anim_t = time.time()
+        play_sfx('throw')
+        self.mode = 'THROW_ANIM'
+        return True
+
+    def _h_inflict_status(self, ev):
+        target_is_player, status = ev[1], ev[2]
+        target = self.player_beast if target_is_player else self.foe
+        if target.status is None:
+            target.status = status
+            label = {'PSN': 'ENVENENADO', 'BRN': 'QUEMADO'}[status]
+            self.queued.insert(0, ('msg', f"¡{target.name} QUEDA {label}!"))
+
+    def _h_status_damage(self, ev):
+        is_player, dmg = ev[1], ev[2]
+        target = self.player_beast if is_player else self.foe
+        if target.hp > 0:
+            target.hp = max(0, target.hp - dmg)
+            if is_player:
+                self.shake = 4
+            else:
+                self.flash = 3
+            play_sfx('damage')
+
+    def _h_check_then_foe(self, ev):
+        if self.foe.hp > 0 and self.player_beast.hp > 0:
+            self.foe_turn()
+
+    def _h_check_then_player(self, ev):
+        if self.player_beast.hp > 0 and self.foe.hp > 0:
+            mk = ev[1]
+            self.queue_attack(self.player_beast, self.foe, mk, target_is_player=False)
+
+    def _h_win(self, ev):
+        if self.is_trainer:
+            play_music('trainer_victory')
+            self.dialog = Dialog(self._trainer_defeat_lines())
+            self.intro_t = time.time()
+            self.mode = 'TRAINER_WIN'
+            return True
+        # Los salvajes normales no disparan fanfarria; captura/subida
+        # de nivel ya tienen su propio feedback.
+        self.queued.append(('end', None))
+
+    def _h_lose(self, ev):
+        self.queued.append(('msg', "TE QUEDAS SIN FAMULOS..."))
+        self.queued.append(('msg', "...REGRESAS A CASA SIN FUERZAS."))
+        self.queued.append(('end_lose', None))
+
+    def _h_end(self, ev):
+        self.mode = 'DONE'
+        self.result = 'win'
+        return True
+
+    def _h_end_lose(self, ev):
+        self.mode = 'DONE'
+        self.result = 'lose'
+        return True
+
+    def _h_end_run(self, ev):
+        self.mode = 'DONE'
+        self.result = 'caught' if self.caught_success else 'run'
+        return True
+
+    _HANDLERS = {
+        'msg':                    _h_msg,
+        'damage':                 _h_damage,
+        'check_ko':               _h_check_ko,
+        'next_foe':               _h_next_foe,
+        'catch_success':          _h_catch_success,
+        'foe_turn_after_item':    _h_foe_turn_after_item,
+        'check_then_player_noop': _h_check_then_player_noop,
+        'forced_switch':          _h_forced_switch,
+        'learn_move':             _h_learn_move,
+        'evolve':                 _h_evolve,
+        'attack_anim':            _h_attack_anim,
+        'throw_anim':             _h_throw_anim,
+        'inflict_status':         _h_inflict_status,
+        'status_damage':          _h_status_damage,
+        'check_then_foe':         _h_check_then_foe,
+        'check_then_player':      _h_check_then_player,
+        'win':                    _h_win,
+        'lose':                   _h_lose,
+        'end':                    _h_end,
+        'end_lose':               _h_end_lose,
+        'end_run':                _h_end_run,
+    }
 
     def is_animating(self):
         now = time.time()
