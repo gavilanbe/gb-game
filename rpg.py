@@ -6,7 +6,7 @@ Mini-RPG estilo Game Boy en terminal. Mecánicas y estética GB/GB+,
 pero con criaturas, mundo, nombres y arte 100% originales.
 """
 import sys, os, time, select, termios, tty, json, random, signal, math
-from lore_data import AREA_LABELS, GATE_LINES, MAP_MUSIC as AREA_MUSIC, OBJECTIVES, TRAINER_REVISIT_LINES
+from lore_data import AREA_LABELS, MAP_MUSIC as AREA_MUSIC
 try:
     import audio_gb
     AUDIO = None  # se inicializa en main()
@@ -182,243 +182,21 @@ from gb.data import (
     SPECIES, STARTER_OPTIONS, STARTER_LAB_SLOTS, STARTER_NOTES, RIVAL_STARTER,
     Beast, calc_damage, calc_xp_reward,
 )
+from gb.quests import (
+    SAVE_VERSION,
+    apply_battle_reward,
+    blocked_warp_lines,
+    migrate_save_data,
+    pending_trainer_flag,
+    story_objective_lines,
+    trainer_revisit_lines,
+)
+from gb.maps import TILE_DEF, build_maps
 
 
 # ============================================================
-# 8. MAPAS · diseño y leyenda
+# 8. MAPAS — data/cargador en gb/maps.py
 # ============================================================
-# Leyenda:
-#   . hierba   , hierba alta   T árbol   P camino   W agua   S cartel
-#   F flor     # muro          D puerta  R alfombra   B cama
-#   _ suelo interior   X escalera   - valla
-#   < > ^ v warps direccionales (visuales)
-#   M madre  R rival  P prof    pero usamos índices NPC en `npcs`
-#
-# Las casas del exterior se construyen colocando en el mapa los caracteres
-# = (techo) y | (muro) según tabla de remplazos, para que el código sólo
-# tenga que preocuparse de pasabilidad.
-
-MAP_TOWN = """\
-TTTTTTTTTTTTTTTTTTTTTTTT
-T......................T
-T.aaaa........aaaaa....T
-T.bbbb........bbbbb....T
-T.bbcb........bbcbb....T
-T..F.......PP..........T
-T..........PP..........T
-T..........PP.....F....T
-T..........PP..........T
-T....aaaa..PP..........T
-T....bbbb..PP....F.....T
-T....bbcb..PP..........T
-T..........PP..........T
-T....,,,,..PP..,,,,,...T
-T....,,,,..PP..,,,,,...T
-T....,,,,..PP..,,,,,...T
-T..........PP..........T
-T..........PP..........T
-TTTTTTTTTTPPTTTTTTTTTTTT"""
-
-# 'a' tejado, 'b' muro, 'c' puerta. Mapeamos al renderizar.
-
-MAP_HOME_INTERIOR = """\
-##########
-#BB___O__#
-#BC______#
-#___rrrr_#
-#___rtrr_#
-#___ryrr_#
-#________#
-#____X___#
-##########"""
-
-MAP_LAB = """\
-########################
-#______________________#
-#__SS__________________#
-#______________________#
-#______________________#
-#__BB______________BB__#
-#__BB______________BB__#
-#__BB______________BB__#
-#______________________#
-#__________rrrrr_______#
-#__________rrrrr_______#
-#__________rrrrr_______#
-#______________________#
-#______________________#
-#__________X___________#
-#______________________#
-########################"""
-
-MAP_ROUTE = """\
-TTTTTTTTPPTTTTTTTTTTTTTT
-T..F....PP....S........T
-T.......PP.............T
-T..,,,..PP..,,,,,,.....T
-T..,,,..PP..,,,,,,.F...T
-T.......PP.............T
-T...F...PP....,,,,.....T
-T.......PP....,,,,.....T
-T....,,,PP.............T
-T....,,,PP.....F.......T
-T.......PP.............T
-T..S....PP..,,,,,,.....T
-T.......PP..,,,,,,.....T
-T..,,,,,PP.............T
-T..,,,,,PP.....S.......T
-T.......PP.............T
-T....F..PP..,,,,,,.....T
-T.......oEEo...........T
-TTTTTTToooooTTTTTTTTTTTT"""
-
-MAP_ROUTE2 = """\
-ooooooooooXXoooooooooooo
-o::::::::::::::o:::::::o
-o:,,,,::::S::::o::***::o
-o:,,oo:::::ooooo::*::::o
-o::::o:::::o:::::::o:::o
-o:S::o::,,::o:,,,,::o::o
-o::::ooo:::oo:,,,,::o::o
-o:::::::*:::::::o:::o::o
-ooo:ooooooo:::::o:::o::o
-o:::o:::::::S:::ooo:o::o
-o:,,o:oooo:::::,,,,::o:o
-o:,,:::o::::ooo,,,,::o:o
-o::::::*::::o:::::::o::o
-o::::oooo:::o::S::::o::o
-o::::o:::::::::::o::X::o
-o::::o:::,,,,::::o::X::o
-oooooooooooooooooooooooo"""
-
-MAP_GYM = """\
-########################
-#______________________#
-#___,,,,______,,,,_____#
-#___,,,,______,,,,_____#
-#__________S___________#
-#______________________#
-#____,,,,____,,,,______#
-#____,,,,____,,,,______#
-#______________________#
-#________rrrr__________#
-#________rrrr__________#
-#__________XX__________#
-########################"""
-
-MAP_ECHO_TOWN = """\
-TTTTTTTTTTTTTTTTTTTTTTTT
-T......................T
-T.oooo........aaaaa....T
-T.oEEo........bbbbb....T
-T.oEEo........bbcbb....T
-T......................T
-T....S....PP...........T
-T.........PP.....F.....T
-T....aaaa.PP..aaaa.....T
-T....bbbb.PP..bbbb.....T
-T....bbcb.PP..bbcbS....T
-T.........PP...........T
-T..F......PP.....S.....T
-T....,,,,.PP...........T
-T....,,,,.PP..W.W......T
-T.........PP..WWW......T
-T.....F...PP...........T
-T.........PP...........T
-TTTTTTTTTTPPTTTTTTTTTTTT"""
-
-MAP_ECHO_HOME = """\
-##############
-#BB____R_____#
-#BC____O_____#
-#____rrrr____#
-#____rtyr____#
-#____rrrr____#
-#___R________#
-#____________#
-#_____XX_____#
-##############"""
-
-MAP_ECHO_SHOP = """\
-##################
-#RR__RR____RR__RR#
-#RR__RR____RR__RR#
-#________________#
-#__qq______qq____#
-#________________#
-#_____mmmmmm_____#
-#_____m____m_____#
-#________________#
-#_______XX_______#
-##################"""
-
-# tile_id -> (sprite_name, walkable, special)
-# special: 'tall_grass' permite encuentros aleatorios
-TILE_DEF = {
-    '.': ('grass',      True,  None),
-    ',': ('tall_grass', True,  'tall_grass'),
-    'T': ('tree',       False, None),  # se descompone en 4 sprites en render
-    'P': ('path',       True,  None),
-    'W': ('water',      False, None),
-    'F': ('flower',     True,  None),
-    '#': ('wall_in',    False, None),
-    '-': ('fence',      False, None),
-    'S': ('sign',       False, 'sign'),
-    'a': ('roof',       False, None),  # decorado, render especial
-    'b': ('wallx',      False, None),
-    'c': ('door',       True,  'door'),
-    '_': ('floor',      True,  None),
-    'r': ('rug',        True,  None),
-    'B': ('bed_top',    False, None),
-    'C': ('bed_bot',    False, None),
-    'X': ('stairs',     True,  'stairs'),
-    'E': ('cave_entry', True,  'door'),
-    'R': ('shelf',      False, None),
-    'O': ('tv',         False, 'pc'),
-    't': ('table',      False, None),
-    'y': ('chair',      False, None),
-    'm': ('counter',    False, None),
-    'q': ('crate',      False, None),
-    'o': ('cave',       False, None),
-    ':': ('cave_floor', True,  None),
-    '*': ('crystal',    False, None),
-    ' ': ('grass',      False, None),
-}
-
-class GameMap:
-    def __init__(self, name, raw, warps=None, npcs=None, signs=None,
-                 encounters=None, items=None, music=None):
-        self.name = name
-        self.grid = raw.split('\n')
-        self.w = len(self.grid[0])
-        self.h = len(self.grid)
-        self.warps = warps or {}        # (x,y) -> ('map', tx, ty, facing)
-        self.npcs = npcs or []          # list of dicts
-        self.signs = signs or {}        # (x,y) -> texto
-        self.encounters = encounters or []  # list of (species, lvl_lo, lvl_hi, weight)
-        self.items = items or []        # objetos visibles: x,y,item,qty,flag
-        self.music = music
-
-    def tile(self, x, y):
-        if not (0 <= x < self.w and 0 <= y < self.h):
-            return ' '
-        return self.grid[y][x]
-
-    def walkable(self, x, y, npcs_active):
-        ch = self.tile(x, y)
-        if ch not in TILE_DEF:
-            return False
-        if not TILE_DEF[ch][1]:
-            return False
-        for n in npcs_active:
-            if n['x'] == x and n['y'] == y:
-                return False
-        return True
-
-    def special(self, x, y):
-        ch = self.tile(x, y)
-        return TILE_DEF.get(ch, (None, None, None))[2]
-
 
 # ============================================================
 # 9. RENDER — primitives en gb/render.py.
@@ -505,6 +283,7 @@ class Input:
 # ============================================================
 class State:
     def __init__(self):
+        self.save_version = SAVE_VERSION
         self.player_name = 'NESTOR'
         self.rival_name  = 'DARIO'
         self.map_id  = 'home'
@@ -523,6 +302,7 @@ class State:
 
     def to_dict(self):
         return {
+            'save_version': SAVE_VERSION,
             'player_name': self.player_name,
             'rival_name': self.rival_name,
             'map_id': self.map_id,
@@ -539,6 +319,8 @@ class State:
             'money': self.money,
         }
     def load(self, d):
+        d = migrate_save_data(d)
+        self.save_version = d.get('save_version', SAVE_VERSION)
         self.player_name = d.get('player_name', self.player_name)
         self.rival_name  = d.get('rival_name', self.rival_name)
         self.map_id  = d.get('map_id', self.map_id)
@@ -577,322 +359,9 @@ class State:
         return RIVAL_STARTER.get(self.starter_species, 'ondin')
 
 
-def story_objective_lines(state):
-    if 'has_starter' not in state.flags:
-        return OBJECTIVES['starter']
-    if 'rival_battled' not in state.flags:
-        return OBJECTIVES['rival']
-    if 'trainer_lira' not in state.flags:
-        return OBJECTIVES['lira']
-    if 'miner_mauro' not in state.flags:
-        return OBJECTIVES['cave']
-    if 'gym_brezo' not in state.badges:
-        return OBJECTIVES['gym']
-    return OBJECTIVES['done']
-
-
 # ============================================================
-# 13. MAPAS DEL JUEGO · instancias
+# 13. MAPAS DEL JUEGO — build_maps viene de gb/maps.py
 # ============================================================
-def build_maps():
-    # === Tu casa (interior) ===
-    # Puerta de salida X en (5, 7). Sale a town(4, 5) mirando abajo.
-    home = GameMap('home', MAP_HOME_INTERIOR,
-        warps={(5, 7): ('town', 4, 5, 'down')},
-        npcs=[
-            {'x': 7, 'y': 5, 'sprite': 'mom', 'facing': 'left',
-             'event':'home_heal',
-             'name':'MADRE',
-             'lines': [
-                "¿VAS A SALIR, {p}?",
-                "TEN CUIDADO POR EL CAMINO.",
-                "DICEN QUE EN LA HIERBA ALTA",
-                "SALEN BICHOS A SALUDAR.",
-             ]},
-        ],
-        signs={})
-
-    # === Laboratorio === Puerta X en (11, 14). Sale a town(16, 5).
-    lab = GameMap('lab', MAP_LAB,
-        warps={(11, 14): ('town', 16, 5, 'down')},
-        npcs=[
-            {'x': 11, 'y': 4, 'sprite': 'prof', 'facing': 'down',
-             'name':'PROF.', 'event':'gift_starter',
-             'lines': [
-                "¡AH, {p}! TE ESTABA ESPERANDO.",
-                "EL VALLE BREZO ESTA LLENO",
-                "DE FAMULOS POR DESCUBRIR.",
-                "ACERCATE A LA MESA.",
-             ]},
-        ],
-        signs={(3, 2): "BITACORA: 'TODO LISTO PARA HOY.'"})
-
-    # === Villa Brezo ===
-    # Puertas: tu casa (4, 4), lab (16, 4), rival (7, 11). Salida sur (10, 18) y (11, 18).
-    town = GameMap('town', MAP_TOWN,
-        warps={
-            (4, 4):   ('home',       5, 6, 'up'),
-            (16, 4):  ('lab',        11, 13, 'down'),
-            (7, 11):  ('rival_home', 5, 6, 'up'),
-            (10, 18): ('route',       9, 1,  'down'),
-            (11, 18): ('route',       9, 1,  'down'),
-        },
-        npcs=[
-            {'x': 13, 'y': 7, 'sprite': 'static', 'facing': 'right',
-             'name':'VECINO', 'event':'mushroom_quest',
-             'lines': ["BIENVENIDO A VILLA BREZO.",
-                       "BUSCO UNA SETA ECO",
-                       "DE CUEVA ECO."]},
-            {'x': 20, 'y': 6, 'sprite': 'shop', 'facing': 'left',
-             'name':'TENDERO', 'event':'shop',
-             'lines': ["¡BIENVENIDO!",
-                       "MI PUESTO DE CALLE",
-                       "TIENE LO NECESARIO",
-                       "PARA TUS VIAJES."]},
-            {'x': 22, 'y': 11, 'sprite': 'collector', 'facing': 'left',
-             'name':'COLEC.', 'event':'trade_nimbri',
-             'lines': ["COLECCIONO FAMULOS",
-                       "DE SOMBRA.",
-                       "TE DOY UN SOMBRI",
-                       "SI ME DAS UN RATIN."]},
-        ],
-        signs={},
-        items=[
-            {'x': 18, 'y': 9, 'item': 'panacea', 'qty': 1,
-             'flag': 'item_town_panacea'},
-        ])
-
-    # === Casa del rival === Misma planta. X (5,7) sale a town(7, 12).
-    rival_home = GameMap('rival_home', MAP_HOME_INTERIOR,
-        warps={(5, 7): ('town', 7, 12, 'down')},
-        npcs=[
-            {'x': 7, 'y': 5, 'sprite': 'mom', 'facing': 'left',
-             'name':'HERMANA',
-             'lines': ["MI HERMANO {r} HA SALIDO",
-                       "HACIA SENDA RAIZ. ¡QUE BRUTO!"]},
-        ],
-        signs={})
-
-    # === Senda Raiz === Entrada N en (8/9, 0). Boca de Cueva Eco en (10/11, 17).
-    route = GameMap('route', MAP_ROUTE,
-        warps={
-            (8, 0): ('town', 10, 17, 'up'),
-            (9, 0): ('town', 10, 17, 'up'),
-            (9, 17): ('route2', 10, 1, 'down'),
-            (10, 17): ('route2', 11, 1, 'down'),
-        },
-        npcs=[
-            {'x': 9, 'y': 7, 'sprite': 'rival', 'facing': 'up',
-             'sight': 6,
-             'name': '{r}',  'event': 'rival_battle',
-             'lines': [
-                "¡{p}! PARA UN MOMENTO.",
-                "EL PROF. DICE QUE",
-                "LA CUEVA ECO DESPIERTA",
-                "CUANDO DOS FAMULOS",
-                "MIDEN SU PULSO.",
-             ]},
-            {'x': 14, 'y': 16, 'sprite': 'lira', 'facing': 'left',
-             'sight': 6,
-             'name': 'LIRA', 'event': 'moss_trainer_battle',
-             'lines': [
-                "SOY LIRA, GUIA",
-                "DE LA SENDA RAIZ.",
-                "SI ENTRAS A LA CUEVA,",
-                "TUS PASOS DEBEN",
-                "SONAR COMO UNO SOLO.",
-             ]},
-        ],
-        signs={
-            (14, 1):  "SENDA RAIZ. LAS RAICES APUNTAN AL ECO.",
-            (3, 11):  "PIEDRA GUIA: EL ECO NO ABRE ATAJOS.",
-            (15, 14): "BOCA DE CUEVA ECO. ENTRA SIN CORRER.",
-        },
-        encounters=[
-            ('ratin',  2, 4, 55),
-            ('frondi', 3, 5, 25),
-            ('ondin',  3, 4, 12),
-            ('muspi',  3, 5, 8),
-        ],
-        items=[
-            {'x': 5, 'y': 7, 'item': 'pocion', 'qty': 1,
-             'flag': 'item_route_pocion'},
-            {'x': 18, 'y': 4, 'item': 'cepo', 'qty': 2,
-             'flag': 'item_route_cepos'},
-        ],
-    )
-
-    # === Cueva Eco · viaje bajo la senda hasta Ciudad Eco ===
-    route2 = GameMap('route2', MAP_ROUTE2,
-        warps={
-            (10, 0): ('route', 10, 17, 'up'),
-            (11, 0): ('route', 11, 17, 'up'),
-            (20, 14): ('echo_town', 3, 5, 'down'),
-            (20, 15): ('echo_town', 4, 5, 'down'),
-        },
-        npcs=[
-            {'x': 17, 'y': 14, 'sprite': 'miner', 'facing': 'left',
-             'sight': 6,
-             'name': 'MAURO', 'event': 'miner_battle',
-             'lines': [
-                "SOY MAURO.",
-                "CUIDO LA SALIDA",
-                "QUE LLEVA A CIUDAD ECO.",
-                "SI TU FAMULO TIEMBLA,",
-                "LA CUEVA LO NOTA.",
-             ]},
-            {'x': 3, 'y': 5, 'sprite': 'traveler', 'facing': 'right',
-             'name': 'VIAJERA', 'event': 'field_heal',
-             'lines': [
-                "EL BRILLO CANSA",
-                "MAS DE LO QUE PARECE.",
-                "TENGO AGUA Y VENDAS",
-                "PARA TUS FAMULOS.",
-             ]},
-        ],
-        signs={
-            (10, 2): "PLACA: TRES ECOS, UNA RAIZ.",
-            (2, 5):  "PLACA: EL MUSGO BRILLA DONDE HAY VIDA.",
-            (12, 9): "PLACA: AL ESTE, LA CIUDAD ESCUCHA.",
-            (15, 13): "SALIDA A CIUDAD ECO.",
-        },
-        encounters=[
-            ('rocan',  4, 7, 45),
-            ('frondi', 4, 6, 25),
-            ('ratin',  4, 6, 18),
-            ('muspi',  5, 7, 10),
-            ('nimbri', 5, 7, 2),
-        ],
-        items=[
-            {'x': 12, 'y': 10, 'item': 'superpocion', 'qty': 1,
-             'flag': 'item_route2_superpocion'},
-            {'x': 6, 'y': 15, 'item': 'seta_eco', 'qty': 1,
-             'flag': 'item_route2_seta_eco'},
-        ],
-    )
-
-    echo_town = GameMap('echo_town', MAP_ECHO_TOWN,
-        warps={
-            (3, 3): ('route2', 20, 14, 'left'),
-            (4, 3): ('route2', 20, 15, 'left'),
-            (3, 4): ('route2', 20, 14, 'left'),
-            (4, 4): ('route2', 20, 15, 'left'),
-            (16, 4): ('gym', 11, 10, 'up'),
-            (7, 10): ('echo_house', 6, 7, 'up'),
-            (16, 10): ('echo_shop', 8, 8, 'up'),
-        },
-        npcs=[
-            {'x': 6, 'y': 12, 'sprite': 'static', 'facing': 'right',
-             'name': 'ABUELA',
-             'lines': [
-                "CIUDAD ECO NACIO",
-                "DONDE LA CUEVA",
-                "SOLTO SU PRIMERA",
-                "CORRIENTE DE AIRE.",
-             ]},
-            {'x': 18, 'y': 13, 'sprite': 'traveler', 'facing': 'left',
-             'name': 'ENFERM.', 'event': 'field_heal',
-             'lines': [
-                "RESPIRA.",
-                "LA CUEVA DEJA",
-                "POLVO EN EL PECHO.",
-                "CURO A TUS FAMULOS.",
-             ]},
-            {'x': 9, 'y': 7, 'sprite': 'collector', 'facing': 'down',
-             'name': 'NIÑO',
-             'lines': [
-                "HELIA NO ENTRENA",
-                "EN LA CUEVA.",
-                "ENTRENA DONDE",
-                "TODOS LA MIRAN.",
-             ]},
-        ],
-        signs={
-            (5, 6): "CIUDAD ECO. LA CUEVA TERMINA, EL RETO EMPIEZA.",
-            (18, 10): "TIENDA ECO. PROVISIONES Y CEPO.",
-            (17, 12): "GIMNASIO ECO: LIDER HELIA.",
-        },
-        items=[
-            {'x': 20, 'y': 7, 'item': 'panacea', 'qty': 1,
-             'flag': 'item_echo_town_panacea'},
-        ])
-
-    echo_house = GameMap('echo_house', MAP_ECHO_HOME,
-        warps={
-            (6, 8): ('echo_town', 7, 11, 'down'),
-            (7, 8): ('echo_town', 7, 11, 'down'),
-        },
-        npcs=[
-            {'x': 10, 'y': 6, 'sprite': 'traveler', 'facing': 'left',
-             'name': 'VECINA',
-             'lines': [
-                "MI CASA TIEMBLA",
-                "CUANDO ALGUIEN GANA",
-                "EN EL GIMNASIO.",
-                "ES BUENA SEÑAL.",
-             ]},
-        ],
-        signs={(6, 2): "RADIO ECO: SE OYE AGUA BAJO EL SUELO."})
-
-    echo_shop = GameMap('echo_shop', MAP_ECHO_SHOP,
-        warps={
-            (8, 9): ('echo_town', 16, 11, 'down'),
-            (9, 9): ('echo_town', 16, 11, 'down'),
-        },
-        npcs=[
-            {'x': 8, 'y': 5, 'sprite': 'shop', 'facing': 'down',
-             'name': 'TENDERO', 'event': 'shop',
-             'lines': [
-                "LOS VIAJEROS SALEN",
-                "DE LA CUEVA CON",
-                "LA MOCHILA VACIA.",
-                "YO ARREGLO ESO.",
-             ]},
-            {'x': 13, 'y': 7, 'sprite': 'static', 'facing': 'left',
-             'name': 'CLIENTA',
-             'lines': [
-                "COMPRO PANACEA",
-                "ANTES DE ENTRAR",
-                "AL GIMNASIO.",
-             ]},
-        ],
-        signs={(3, 4): "CAJAS DE CEPO Y POCIONES."})
-
-    # === Gimnasio Eco · gimnasio urbano de HELIA ===
-    gym = GameMap('gym', MAP_GYM,
-        warps={
-            (11, 11): ('echo_town', 16, 5, 'down'),
-            (12, 11): ('echo_town', 16, 5, 'down'),
-        },
-        npcs=[
-            {'x': 11, 'y': 5, 'sprite': 'leader', 'facing': 'down',
-             'name': 'HELIA', 'event': 'gym_battle',
-             'lines': [
-                "SOY HELIA.",
-                "MI GIMNASIO ESTA",
-                "ENCIMA DEL ECO.",
-                "QUIEN LLEGA AQUI",
-                "YA HA CRUZADO",
-                "LA RAIZ ENTERA.",
-             ]},
-            {'x': 8, 'y': 8, 'sprite': 'static', 'facing': 'down',
-             'sight': 4,
-             'name': 'SILVA', 'event': 'gym_trainer_battle',
-             'lines': [
-                "¡ALTO!",
-                "EN ESTE GIMNASIO",
-                "NO SE LLEGA A HELIA",
-                "PISANDO SIN MIRAR.",
-             ]},
-        ],
-        signs={(11, 4): "GIMNASIO ECO. EL JARDIN MIRA DE VUELTA."},
-    )
-
-    return {'home': home, 'town': town, 'lab': lab,
-            'rival_home': rival_home, 'route': route, 'gym': gym,
-            'route2': route2, 'echo_town': echo_town,
-            'echo_house': echo_house, 'echo_shop': echo_shop}
-
 
 # ============================================================
 # 14. RENDER OVERWORLD
@@ -3050,6 +2519,10 @@ class Battle:
         self.foe_fainted_visual = False
         self.foe_faint_t = 0
         self.caught_success = False
+        # cuándo arrancó la fanfarria final (captura o victoria de entrenador),
+        # para que el overworld no la corte mid-bar.
+        self.fanfare_started_at = 0.0
+        self.fanfare_duration = 0.0
         # registro automático de bestiario
         for fb in self.foe_team:
             state.seen.add(fb.species)
@@ -3184,7 +2657,7 @@ class Battle:
 
     def attempt_catch(self):
         """Usa un CEPO. Encola la animación + resultado."""
-        self.state.bag['cepo'] = self.state.bag.get('cepo', 1) - 1
+        self.state.bag['cepo'] = self.state.bag.get('cepo', 0) - 1
         hp_factor = (self.foe.max_hp - self.foe.hp) / self.foe.max_hp
         chance = 30 + hp_factor * 60
         chance *= max(0.45, 1.0 - self.foe.level * 0.03)
@@ -3484,6 +2957,8 @@ class Battle:
     def _h_catch_success(self, ev):
         self.caught_success = True
         play_music('capture_fanfare', loop=False)
+        self.fanfare_started_at = time.time()
+        self.fanfare_duration = 2.4
         captured = Beast(self.foe.species, self.foe.level,
                          hp=max(1, self.foe.hp))
         self.state.caught.add(captured.species)
@@ -3585,7 +3060,9 @@ class Battle:
 
     def _h_win(self, ev):
         if self.is_trainer:
-            play_music('trainer_victory')
+            play_music('trainer_victory', loop=False)
+            self.fanfare_started_at = time.time()
+            self.fanfare_duration = 2.6
             self.dialog = Dialog(self._trainer_defeat_lines())
             self.intro_t = time.time()
             self.mode = 'TRAINER_WIN'
@@ -4417,43 +3894,21 @@ class Game:
         self.update_music_for_map()
 
     def _trainer_revisit_lines(self, ev):
-        done_by_event = {
-            'rival_battle': 'rival_battled',
-            'moss_trainer_battle': 'trainer_lira',
-            'miner_battle': 'miner_mauro',
-            'gym_trainer_battle': 'trainer_silva',
-        }
-        flag = done_by_event.get(ev)
-        if flag and flag in self.state.flags:
-            return TRAINER_REVISIT_LINES.get(ev)
-        if ev == 'gym_battle' and 'gym_brezo' in self.state.badges:
-            return TRAINER_REVISIT_LINES.get(ev)
-        return None
+        return trainer_revisit_lines(ev, self.state)
 
     def _post_battle_music_delay(self, battle):
-        if battle.result == 'caught':
-            return 4.4
-        if battle.result == 'win':
-            return 0.0
+        # Si arrancó una fanfarria final (captura o victoria de entrenador),
+        # esperar el resto de su duración antes de retomar la música del mapa.
+        # Si el jugador tardó más en avanzar diálogos que la fanfarria,
+        # el delay es 0 y el overworld arranca al instante.
+        dur = getattr(battle, 'fanfare_duration', 0.0)
+        if dur > 0.0:
+            elapsed = time.time() - battle.fanfare_started_at
+            return max(0.0, dur - elapsed)
         return 0.0
 
-    TRAINER_DONE_FLAGS = {
-        'rival_battle': 'rival_battled',
-        'moss_trainer_battle': 'trainer_lira',
-        'miner_battle': 'miner_mauro',
-        'gym_trainer_battle': 'trainer_silva',
-    }
-
     def _pending_trainer_flag(self, npc):
-        ev = npc.get('event')
-        flag = self.TRAINER_DONE_FLAGS.get(ev)
-        if not flag or flag in self.state.flags:
-            return None
-        if ev == 'moss_trainer_battle' and 'rival_battled' not in self.state.flags:
-            return None
-        if ev == 'miner_battle' and 'trainer_lira' not in self.state.flags:
-            return None
-        return flag
+        return pending_trainer_flag(npc.get('event'), self.state)
 
     def _npc_sees_player(self, npc):
         sight = int(npc.get('sight', 0) or 0)
@@ -4494,18 +3949,7 @@ class Game:
 
     # --- animación de pasos -------------------------------------
     def _blocked_warp_lines(self, nx, ny, target):
-        dst = target[0]
-        cur = self.state.map_id
-        if cur == 'town' and dst == 'route' and 'has_starter' not in self.state.flags:
-            return GATE_LINES['town_route_no_starter']
-        if cur == 'route' and dst == 'route2':
-            if 'rival_battled' not in self.state.flags:
-                return GATE_LINES['route_cave_no_rival']
-            if 'trainer_lira' not in self.state.flags:
-                return GATE_LINES['route_cave_no_lira']
-        if cur == 'route2' and dst == 'echo_town' and 'miner_mauro' not in self.state.flags:
-            return GATE_LINES['cave_gym_no_mauro']
-        return None
+        return blocked_warp_lines(self.state.map_id, target[0], self.state)
 
     def try_move(self, dx, dy):
         # giro instantáneo si miras a otro lado
@@ -4559,6 +4003,9 @@ class Game:
         stop_music()
         state = self.state
         def begin():
+            if not state.team:
+                self._resume_map_music_now()
+                return
             self.battle = Battle(
                 state,
                 foe_species=species,
@@ -4815,21 +4262,8 @@ class Game:
                     self.state.x, self.state.y = 5, 6
                     self.state.facing = 'down'
                 # Recompensas según el tag del combate, sólo si hay victoria
-                if won and tag == 'rival':
-                    self.state.flags.add('rival_battled')
-                    self.state.money += 80
-                elif won and tag == 'scout':
-                    self.state.flags.add('trainer_lira')
-                    self.state.money += 120
-                elif won and tag == 'gym_trainer':
-                    self.state.flags.add('trainer_silva')
-                    self.state.money += 140
-                elif won and tag == 'gym' and 'gym_brezo' not in self.state.badges:
-                    self.state.badges.append('gym_brezo')
-                    self.state.money += 250
-                elif won and tag == 'miner':
-                    self.state.flags.add('miner_mauro')
-                    self.state.money += 150
+                if won:
+                    apply_battle_reward(self.state, tag)
                 # limpiar tag al acabar (gane o pierda)
                 self.pending_battle_tag = None
                 self.battle = None
@@ -5010,7 +4444,8 @@ def load_game():
         s = State()
         s.load(d)
         return s
-    except Exception:
+    except Exception as exc:
+        sys.stderr.write(f"[save] no se pudo cargar {SAVE_PATH}: {exc}\n")
         return None
 
 # ============================================================
