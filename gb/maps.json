@@ -1,0 +1,1058 @@
+{
+  "version": 1,
+  "maps": {
+    "home": {
+      "name": "home",
+      "grid": [
+        "##########",
+        "#BB___O__#",
+        "#BC______#",
+        "#___rrrr_#",
+        "#___rtrr_#",
+        "#___ryrr_#",
+        "#________#",
+        "#____X___#",
+        "##########"
+      ],
+      "warps": [
+        {
+          "from": [
+            5,
+            7
+          ],
+          "to": [
+            "town",
+            4,
+            5,
+            "down"
+          ]
+        }
+      ],
+      "npcs": [
+        {
+          "x": 7,
+          "y": 5,
+          "sprite": "mom",
+          "facing": "left",
+          "event": "home_heal",
+          "name": "MADRE",
+          "lines": [
+            "¿VAS A SALIR, {p}?",
+            "TEN CUIDADO POR EL CAMINO.",
+            "DICEN QUE EN LA HIERBA ALTA",
+            "SALEN BICHOS A SALUDAR."
+          ]
+        }
+      ]
+    },
+    "town": {
+      "name": "town",
+      "grid": [
+        "TTTTTTTTTTTTTTTTTTTTTTTT",
+        "T......................T",
+        "T.aaaa........aaaaa....T",
+        "T.bbbb........bbbbb....T",
+        "T.bbcb........bbcbb....T",
+        "T..F.......PP..........T",
+        "T..........PP..........T",
+        "T..........PP.....F....T",
+        "T..........PP..........T",
+        "T....aaaa..PP..........T",
+        "T....bbbb..PP....F.....T",
+        "T....bbcb..PP..........T",
+        "T..........PP..........T",
+        "T....,,,,..PP..,,,,,...T",
+        "T....,,,,..PP..,,,,,...T",
+        "T....,,,,..PP..,,,,,...T",
+        "T..........PP..........T",
+        "T..........PP..........T",
+        "TTTTTTTTTTPPTTTTTTTTTTTT"
+      ],
+      "warps": [
+        {
+          "from": [
+            4,
+            4
+          ],
+          "to": [
+            "home",
+            5,
+            6,
+            "up"
+          ]
+        },
+        {
+          "from": [
+            7,
+            11
+          ],
+          "to": [
+            "rival_home",
+            5,
+            6,
+            "up"
+          ]
+        },
+        {
+          "from": [
+            10,
+            18
+          ],
+          "to": [
+            "route",
+            9,
+            1,
+            "down"
+          ]
+        },
+        {
+          "from": [
+            11,
+            18
+          ],
+          "to": [
+            "route",
+            9,
+            1,
+            "down"
+          ]
+        },
+        {
+          "from": [
+            16,
+            4
+          ],
+          "to": [
+            "lab",
+            11,
+            13,
+            "down"
+          ]
+        }
+      ],
+      "npcs": [
+        {
+          "x": 13,
+          "y": 7,
+          "sprite": "static",
+          "facing": "right",
+          "name": "VECINO",
+          "event": "mushroom_quest",
+          "lines": [
+            "BIENVENIDO A VILLA BREZO.",
+            "BUSCO UNA SETA ECO",
+            "DE CUEVA ECO."
+          ]
+        },
+        {
+          "x": 20,
+          "y": 6,
+          "sprite": "shop",
+          "facing": "left",
+          "name": "TENDERO",
+          "event": "shop",
+          "lines": [
+            "¡BIENVENIDO!",
+            "MI PUESTO DE CALLE",
+            "TIENE LO NECESARIO",
+            "PARA TUS VIAJES."
+          ]
+        },
+        {
+          "x": 22,
+          "y": 11,
+          "sprite": "collector",
+          "facing": "left",
+          "name": "COLEC.",
+          "event": "trade_nimbri",
+          "lines": [
+            "COLECCIONO FAMULOS",
+            "DE SOMBRA.",
+            "TE DOY UN SOMBRI",
+            "SI ME DAS UN RATIN."
+          ]
+        }
+      ],
+      "items": [
+        {
+          "x": 18,
+          "y": 9,
+          "item": "panacea",
+          "qty": 1,
+          "flag": "item_town_panacea"
+        }
+      ]
+    },
+    "lab": {
+      "name": "lab",
+      "grid": [
+        "########################",
+        "#______________________#",
+        "#__SS__________________#",
+        "#______________________#",
+        "#______________________#",
+        "#__BB______________BB__#",
+        "#__BB______________BB__#",
+        "#__BB______________BB__#",
+        "#______________________#",
+        "#__________rrrrr_______#",
+        "#__________rrrrr_______#",
+        "#__________rrrrr_______#",
+        "#______________________#",
+        "#______________________#",
+        "#__________X___________#",
+        "#______________________#",
+        "########################"
+      ],
+      "warps": [
+        {
+          "from": [
+            11,
+            14
+          ],
+          "to": [
+            "town",
+            16,
+            5,
+            "down"
+          ]
+        }
+      ],
+      "npcs": [
+        {
+          "x": 11,
+          "y": 4,
+          "sprite": "prof",
+          "facing": "down",
+          "name": "PROF.",
+          "event": "gift_starter",
+          "lines": [
+            "¡AH, {p}! TE ESTABA ESPERANDO.",
+            "EL VALLE BREZO ESTA LLENO",
+            "DE FAMULOS POR DESCUBRIR.",
+            "ACERCATE A LA MESA."
+          ]
+        }
+      ],
+      "signs": [
+        {
+          "at": [
+            3,
+            2
+          ],
+          "text": "BITACORA: 'TODO LISTO PARA HOY.'"
+        }
+      ]
+    },
+    "rival_home": {
+      "name": "rival_home",
+      "grid": [
+        "##########",
+        "#BB___O__#",
+        "#BC______#",
+        "#___rrrr_#",
+        "#___rtrr_#",
+        "#___ryrr_#",
+        "#________#",
+        "#____X___#",
+        "##########"
+      ],
+      "warps": [
+        {
+          "from": [
+            5,
+            7
+          ],
+          "to": [
+            "town",
+            7,
+            12,
+            "down"
+          ]
+        }
+      ],
+      "npcs": [
+        {
+          "x": 7,
+          "y": 5,
+          "sprite": "mom",
+          "facing": "left",
+          "name": "HERMANA",
+          "lines": [
+            "MI HERMANO {r} HA SALIDO",
+            "HACIA SENDA RAIZ. ¡QUE BRUTO!"
+          ]
+        }
+      ]
+    },
+    "route": {
+      "name": "route",
+      "grid": [
+        "TTTTTTTTPPTTTTTTTTTTTTTT",
+        "T..F....PP....S........T",
+        "T.......PP.............T",
+        "T..,,,..PP..,,,,,,.....T",
+        "T..,,,..PP..,,,,,,.F...T",
+        "T.......PP.............T",
+        "T...F...PP....,,,,.....T",
+        "T.......PP....,,,,.....T",
+        "T....,,,PP.............T",
+        "T....,,,PP.....F.......T",
+        "T.......PP.............T",
+        "T..S....PP..,,,,,,.....T",
+        "T.......PP..,,,,,,.....T",
+        "T..,,,,,PP.............T",
+        "T..,,,,,PP.....S.......T",
+        "T.......PP.............T",
+        "T....F..PP..,,,,,,.....T",
+        "T.......oEEo...........T",
+        "TTTTTTToooooTTTTTTTTTTTT"
+      ],
+      "warps": [
+        {
+          "from": [
+            8,
+            0
+          ],
+          "to": [
+            "town",
+            10,
+            17,
+            "up"
+          ]
+        },
+        {
+          "from": [
+            9,
+            0
+          ],
+          "to": [
+            "town",
+            10,
+            17,
+            "up"
+          ]
+        },
+        {
+          "from": [
+            9,
+            17
+          ],
+          "to": [
+            "route2",
+            10,
+            1,
+            "down"
+          ]
+        },
+        {
+          "from": [
+            10,
+            17
+          ],
+          "to": [
+            "route2",
+            11,
+            1,
+            "down"
+          ]
+        }
+      ],
+      "npcs": [
+        {
+          "x": 9,
+          "y": 7,
+          "sprite": "rival",
+          "facing": "up",
+          "sight": 6,
+          "name": "{r}",
+          "event": "rival_battle",
+          "lines": [
+            "¡{p}! PARA UN MOMENTO.",
+            "EL PROF. DICE QUE",
+            "LA CUEVA ECO DESPIERTA",
+            "CUANDO DOS FAMULOS",
+            "MIDEN SU PULSO."
+          ]
+        },
+        {
+          "x": 14,
+          "y": 16,
+          "sprite": "lira",
+          "facing": "left",
+          "sight": 6,
+          "name": "LIRA",
+          "event": "moss_trainer_battle",
+          "lines": [
+            "SOY LIRA, GUIA",
+            "DE LA SENDA RAIZ.",
+            "SI ENTRAS A LA CUEVA,",
+            "TUS PASOS DEBEN",
+            "SONAR COMO UNO SOLO."
+          ]
+        }
+      ],
+      "signs": [
+        {
+          "at": [
+            3,
+            11
+          ],
+          "text": "PIEDRA GUIA: EL ECO NO ABRE ATAJOS."
+        },
+        {
+          "at": [
+            14,
+            1
+          ],
+          "text": "SENDA RAIZ. LAS RAICES APUNTAN AL ECO."
+        },
+        {
+          "at": [
+            15,
+            14
+          ],
+          "text": "BOCA DE CUEVA ECO. ENTRA SIN CORRER."
+        }
+      ],
+      "encounters": [
+        [
+          "ratin",
+          2,
+          4,
+          55
+        ],
+        [
+          "frondi",
+          3,
+          5,
+          25
+        ],
+        [
+          "ondin",
+          3,
+          4,
+          12
+        ],
+        [
+          "muspi",
+          3,
+          5,
+          8
+        ]
+      ],
+      "items": [
+        {
+          "x": 5,
+          "y": 7,
+          "item": "pocion",
+          "qty": 1,
+          "flag": "item_route_pocion"
+        },
+        {
+          "x": 18,
+          "y": 4,
+          "item": "cepo",
+          "qty": 2,
+          "flag": "item_route_cepos"
+        }
+      ]
+    },
+    "gym": {
+      "name": "gym",
+      "grid": [
+        "########################",
+        "#______________________#",
+        "#___,,,,______,,,,_____#",
+        "#___,,,,______,,,,_____#",
+        "#__________S___________#",
+        "#______________________#",
+        "#____,,,,____,,,,______#",
+        "#____,,,,____,,,,______#",
+        "#______________________#",
+        "#________rrrr__________#",
+        "#________rrrr__________#",
+        "#__________XX__________#",
+        "########################"
+      ],
+      "warps": [
+        {
+          "from": [
+            11,
+            11
+          ],
+          "to": [
+            "echo_town",
+            16,
+            5,
+            "down"
+          ]
+        },
+        {
+          "from": [
+            12,
+            11
+          ],
+          "to": [
+            "echo_town",
+            16,
+            5,
+            "down"
+          ]
+        }
+      ],
+      "npcs": [
+        {
+          "x": 11,
+          "y": 5,
+          "sprite": "leader",
+          "facing": "down",
+          "name": "HELIA",
+          "event": "gym_battle",
+          "lines": [
+            "SOY HELIA.",
+            "MI GIMNASIO ESTA",
+            "ENCIMA DEL ECO.",
+            "QUIEN LLEGA AQUI",
+            "YA HA CRUZADO",
+            "LA RAIZ ENTERA."
+          ]
+        },
+        {
+          "x": 8,
+          "y": 8,
+          "sprite": "static",
+          "facing": "down",
+          "sight": 4,
+          "name": "SILVA",
+          "event": "gym_trainer_battle",
+          "lines": [
+            "¡ALTO!",
+            "EN ESTE GIMNASIO",
+            "NO SE LLEGA A HELIA",
+            "PISANDO SIN MIRAR."
+          ]
+        }
+      ],
+      "signs": [
+        {
+          "at": [
+            11,
+            4
+          ],
+          "text": "GIMNASIO ECO. EL JARDIN MIRA DE VUELTA."
+        }
+      ]
+    },
+    "route2": {
+      "name": "route2",
+      "grid": [
+        "ooooooooooXXoooooooooooo",
+        "o::::::::::::::o:::::::o",
+        "o:,,,,::::S::::o::***::o",
+        "o:,,oo:::::ooooo::*::::o",
+        "o::::o:::::o:::::::o:::o",
+        "o:S::o::,,::o:,,,,::o::o",
+        "o::::ooo:::oo:,,,,::o::o",
+        "o:::::::*:::::::o:::o::o",
+        "ooo:ooooooo:::::o:::o::o",
+        "o:::o:::::::S:::ooo:o::o",
+        "o:,,o:oooo:::::,,,,::o:o",
+        "o:,,:::o::::ooo,,,,::o:o",
+        "o::::::*::::o:::::::o::o",
+        "o::::oooo:::o::S::::o::o",
+        "o::::o:::::::::::o::X::o",
+        "o::::o:::,,,,::::o::X::o",
+        "oooooooooooooooooooooooo"
+      ],
+      "warps": [
+        {
+          "from": [
+            10,
+            0
+          ],
+          "to": [
+            "route",
+            10,
+            17,
+            "up"
+          ]
+        },
+        {
+          "from": [
+            11,
+            0
+          ],
+          "to": [
+            "route",
+            11,
+            17,
+            "up"
+          ]
+        },
+        {
+          "from": [
+            20,
+            14
+          ],
+          "to": [
+            "echo_town",
+            3,
+            5,
+            "down"
+          ]
+        },
+        {
+          "from": [
+            20,
+            15
+          ],
+          "to": [
+            "echo_town",
+            4,
+            5,
+            "down"
+          ]
+        }
+      ],
+      "npcs": [
+        {
+          "x": 17,
+          "y": 14,
+          "sprite": "miner",
+          "facing": "left",
+          "sight": 6,
+          "name": "MAURO",
+          "event": "miner_battle",
+          "lines": [
+            "SOY MAURO.",
+            "CUIDO LA SALIDA",
+            "QUE LLEVA A CIUDAD ECO.",
+            "SI TU FAMULO TIEMBLA,",
+            "LA CUEVA LO NOTA."
+          ]
+        },
+        {
+          "x": 3,
+          "y": 5,
+          "sprite": "traveler",
+          "facing": "right",
+          "name": "VIAJERA",
+          "event": "field_heal",
+          "lines": [
+            "EL BRILLO CANSA",
+            "MAS DE LO QUE PARECE.",
+            "TENGO AGUA Y VENDAS",
+            "PARA TUS FAMULOS."
+          ]
+        }
+      ],
+      "signs": [
+        {
+          "at": [
+            2,
+            5
+          ],
+          "text": "PLACA: EL MUSGO BRILLA DONDE HAY VIDA."
+        },
+        {
+          "at": [
+            10,
+            2
+          ],
+          "text": "PLACA: TRES ECOS, UNA RAIZ."
+        },
+        {
+          "at": [
+            12,
+            9
+          ],
+          "text": "PLACA: AL ESTE, LA CIUDAD ESCUCHA."
+        },
+        {
+          "at": [
+            15,
+            13
+          ],
+          "text": "SALIDA A CIUDAD ECO."
+        }
+      ],
+      "encounters": [
+        [
+          "rocan",
+          4,
+          7,
+          45
+        ],
+        [
+          "frondi",
+          4,
+          6,
+          25
+        ],
+        [
+          "ratin",
+          4,
+          6,
+          18
+        ],
+        [
+          "muspi",
+          5,
+          7,
+          10
+        ],
+        [
+          "nimbri",
+          5,
+          7,
+          2
+        ]
+      ],
+      "items": [
+        {
+          "x": 12,
+          "y": 10,
+          "item": "superpocion",
+          "qty": 1,
+          "flag": "item_route2_superpocion"
+        },
+        {
+          "x": 6,
+          "y": 15,
+          "item": "seta_eco",
+          "qty": 1,
+          "flag": "item_route2_seta_eco"
+        }
+      ]
+    },
+    "echo_town": {
+      "name": "echo_town",
+      "grid": [
+        "TTTTTTTTTTTTTTTTTTTTTTTT",
+        "T......................T",
+        "T.oooo........aaaaa....T",
+        "T.oEEo........bbbbb....T",
+        "T.oEEo........bbcbb....T",
+        "T......................T",
+        "T....S....PP...........T",
+        "T.........PP.....F.....T",
+        "T....aaaa.PP..aaaa.....T",
+        "T....bbbb.PP..bbbb.....T",
+        "T....bbcb.PP..bbcbS....T",
+        "T.........PP...........T",
+        "T..F......PP.....S.....T",
+        "T....,,,,.PP...........T",
+        "T....,,,,.PP..W.W......T",
+        "T.........PP..WWW......T",
+        "T.....F...PP...........T",
+        "T.........PP...........T",
+        "TTTTTTTTTTPPTTTTTTTTTTTT"
+      ],
+      "warps": [
+        {
+          "from": [
+            3,
+            3
+          ],
+          "to": [
+            "route2",
+            20,
+            14,
+            "left"
+          ]
+        },
+        {
+          "from": [
+            3,
+            4
+          ],
+          "to": [
+            "route2",
+            20,
+            14,
+            "left"
+          ]
+        },
+        {
+          "from": [
+            4,
+            3
+          ],
+          "to": [
+            "route2",
+            20,
+            15,
+            "left"
+          ]
+        },
+        {
+          "from": [
+            4,
+            4
+          ],
+          "to": [
+            "route2",
+            20,
+            15,
+            "left"
+          ]
+        },
+        {
+          "from": [
+            7,
+            10
+          ],
+          "to": [
+            "echo_house",
+            6,
+            7,
+            "up"
+          ]
+        },
+        {
+          "from": [
+            16,
+            4
+          ],
+          "to": [
+            "gym",
+            11,
+            10,
+            "up"
+          ]
+        },
+        {
+          "from": [
+            16,
+            10
+          ],
+          "to": [
+            "echo_shop",
+            8,
+            8,
+            "up"
+          ]
+        }
+      ],
+      "npcs": [
+        {
+          "x": 6,
+          "y": 12,
+          "sprite": "static",
+          "facing": "right",
+          "name": "ABUELA",
+          "lines": [
+            "CIUDAD ECO NACIO",
+            "DONDE LA CUEVA",
+            "SOLTO SU PRIMERA",
+            "CORRIENTE DE AIRE."
+          ]
+        },
+        {
+          "x": 18,
+          "y": 13,
+          "sprite": "traveler",
+          "facing": "left",
+          "name": "ENFERM.",
+          "event": "field_heal",
+          "lines": [
+            "RESPIRA.",
+            "LA CUEVA DEJA",
+            "POLVO EN EL PECHO.",
+            "CURO A TUS FAMULOS."
+          ]
+        },
+        {
+          "x": 9,
+          "y": 7,
+          "sprite": "collector",
+          "facing": "down",
+          "name": "NIÑO",
+          "lines": [
+            "HELIA NO ENTRENA",
+            "EN LA CUEVA.",
+            "ENTRENA DONDE",
+            "TODOS LA MIRAN."
+          ]
+        }
+      ],
+      "signs": [
+        {
+          "at": [
+            5,
+            6
+          ],
+          "text": "CIUDAD ECO. LA CUEVA TERMINA, EL RETO EMPIEZA."
+        },
+        {
+          "at": [
+            17,
+            12
+          ],
+          "text": "GIMNASIO ECO: LIDER HELIA."
+        },
+        {
+          "at": [
+            18,
+            10
+          ],
+          "text": "TIENDA ECO. PROVISIONES Y CEPO."
+        }
+      ],
+      "items": [
+        {
+          "x": 20,
+          "y": 7,
+          "item": "panacea",
+          "qty": 1,
+          "flag": "item_echo_town_panacea"
+        }
+      ]
+    },
+    "echo_house": {
+      "name": "echo_house",
+      "grid": [
+        "##############",
+        "#BB____R_____#",
+        "#BC____O_____#",
+        "#____rrrr____#",
+        "#____rtyr____#",
+        "#____rrrr____#",
+        "#___R________#",
+        "#____________#",
+        "#_____XX_____#",
+        "##############"
+      ],
+      "warps": [
+        {
+          "from": [
+            6,
+            8
+          ],
+          "to": [
+            "echo_town",
+            7,
+            11,
+            "down"
+          ]
+        },
+        {
+          "from": [
+            7,
+            8
+          ],
+          "to": [
+            "echo_town",
+            7,
+            11,
+            "down"
+          ]
+        }
+      ],
+      "npcs": [
+        {
+          "x": 10,
+          "y": 6,
+          "sprite": "traveler",
+          "facing": "left",
+          "name": "VECINA",
+          "lines": [
+            "MI CASA TIEMBLA",
+            "CUANDO ALGUIEN GANA",
+            "EN EL GIMNASIO.",
+            "ES BUENA SEÑAL."
+          ]
+        }
+      ],
+      "signs": [
+        {
+          "at": [
+            6,
+            2
+          ],
+          "text": "RADIO ECO: SE OYE AGUA BAJO EL SUELO."
+        }
+      ]
+    },
+    "echo_shop": {
+      "name": "echo_shop",
+      "grid": [
+        "##################",
+        "#RR__RR____RR__RR#",
+        "#RR__RR____RR__RR#",
+        "#________________#",
+        "#__qq______qq____#",
+        "#________________#",
+        "#_____mmmmmm_____#",
+        "#_____m____m_____#",
+        "#________________#",
+        "#_______XX_______#",
+        "##################"
+      ],
+      "warps": [
+        {
+          "from": [
+            8,
+            9
+          ],
+          "to": [
+            "echo_town",
+            16,
+            11,
+            "down"
+          ]
+        },
+        {
+          "from": [
+            9,
+            9
+          ],
+          "to": [
+            "echo_town",
+            16,
+            11,
+            "down"
+          ]
+        }
+      ],
+      "npcs": [
+        {
+          "x": 8,
+          "y": 5,
+          "sprite": "shop",
+          "facing": "down",
+          "name": "TENDERO",
+          "event": "shop",
+          "lines": [
+            "LOS VIAJEROS SALEN",
+            "DE LA CUEVA CON",
+            "LA MOCHILA VACIA.",
+            "YO ARREGLO ESO."
+          ]
+        },
+        {
+          "x": 13,
+          "y": 7,
+          "sprite": "static",
+          "facing": "left",
+          "name": "CLIENTA",
+          "lines": [
+            "COMPRO PANACEA",
+            "ANTES DE ENTRAR",
+            "AL GIMNASIO."
+          ]
+        }
+      ],
+      "signs": [
+        {
+          "at": [
+            3,
+            4
+          ],
+          "text": "CAJAS DE CEPO Y POCIONES."
+        }
+      ]
+    }
+  }
+}
