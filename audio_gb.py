@@ -39,6 +39,13 @@ import threading
 import atexit
 import random
 
+try:
+    import numpy as _np
+    import sounddevice as _sd
+except Exception:
+    _np = None
+    _sd = None
+
 SR = 22050
 TMP = '/tmp/gb-game-audio'
 
@@ -153,6 +160,14 @@ def _write_wav(samples, path):
         w.writeframes(_to_pcm16(samples))
 
 
+def _read_wav_int16(path):
+    if _np is None:
+        return None
+    with wave.open(path, 'rb') as w:
+        raw = w.readframes(w.getnframes())
+    return _np.frombuffer(raw, dtype='<i2')
+
+
 # =============================================================
 # Renderizado de canal
 # =============================================================
@@ -262,16 +277,17 @@ def build_sequence(per_chord_pattern, chord_sequence):
 
 
 # =============================================================
-# TEMA DE COMBATE · La menor, 156 BPM, 4 canales, 16 compases
+# TEMA DE COMBATE · La menor, 156 BPM, 4 canales, 32 compases
 # =============================================================
 def tune_battle():
+    """Salvaje: urgente y nervioso, con vuelta dominante para loop continuo."""
     bpm = 156
     six = sixteenth_at(bpm)
 
-    # Progresión 8 compases (x2 = 16): Am - Am - G - G - F - F - E7 - Am
-    chord_seq = ['Am','Am','G','G','F','F','E','Am'] * 2
+    # Progresión de 8 compases x4. El último E no resuelve dentro del WAV:
+    # empuja al Am inicial cuando el tema vuelve a empezar.
+    chord_seq = ['Am','Am','G','G','F','F','E','E'] * 4
 
-    # --- Ch1: arpegios de 16ths subiendo/bajando el acorde ---
     arp16 = {
         'Am': [('A4',1),('C5',1),('E5',1),('A5',1),
                ('E5',1),('C5',1),('A4',1),('E4',1)] * 2,
@@ -284,69 +300,110 @@ def tune_battle():
     }
     ch1 = build_sequence(arp16, chord_seq)
 
-    # --- Ch2: melodía cantable (original) ---
-    # Frases de 2 compases, 4 frases distintas + repetición con variación.
-    # Notación: cada tupla (nota, dur_en_16avos). Un compás = 16.
     mel_A = [
-        # compás 1 (Am)
         ('E5',2),('A5',2),('E5',2),('C5',2),
         ('A4',4),('E5',2),('C5',2),
-        # compás 2 (Am)
         ('D5',2),('C5',2),('B4',2),('A4',2),
-        ('B4',4),('REST',4),
+        ('B4',4),('E5',2),('A5',2),
     ]
     mel_B = [
-        # compás 3 (G)
         ('D5',2),('G5',2),('D5',2),('B4',2),
         ('G4',4),('D5',2),('B4',2),
-        # compás 4 (G)
         ('C5',2),('B4',2),('A4',2),('G4',2),
-        ('A4',4),('REST',4),
+        ('A4',4),('D5',2),('G5',2),
     ]
     mel_C = [
-        # compás 5 (F)
         ('C5',2),('F5',2),('C5',2),('A4',2),
         ('F4',4),('C5',2),('A4',2),
-        # compás 6 (F)
         ('Bb4',2),('A4',2),('G4',2),('F4',2),
-        ('G4',4),('REST',4),
+        ('G4',4),('C5',2),('F5',2),
     ]
     mel_D = [
-        # compás 7 (E)
         ('B4',2),('E5',2),('B4',2),('G#4',2),
         ('E4',4),('B4',2),('G#4',2),
-        # compás 8 (Am vuelta)
-        ('A4',2),('B4',2),('C5',2),('D5',2),
-        ('E5',4),('A4',4),
+        ('F5',2),('E5',2),('D5',2),('B4',2),
+        ('G#4',4),('B4',2),('E5',2),
     ]
-    # Variación (2ª vuelta): octava arriba en los picos
     mel_Ap = [
         ('E5',2),('A5',2),('C6',2),('A5',2),
         ('E5',4),('A5',2),('E5',2),
         ('F5',2),('E5',2),('D5',2),('C5',2),
-        ('B4',4),('A4',4),
+        ('B4',4),('E5',2),('A5',2),
     ]
     mel_Bp = [
         ('D5',2),('G5',2),('B5',2),('G5',2),
         ('D5',4),('G5',2),('D5',2),
         ('E5',2),('D5',2),('C5',2),('B4',2),
-        ('A4',4),('G4',4),
+        ('A4',4),('D5',2),('G5',2),
     ]
     mel_Cp = [
         ('C5',2),('F5',2),('A5',2),('F5',2),
         ('C5',4),('F5',2),('C5',2),
         ('D5',2),('C5',2),('Bb4',2),('A4',2),
-        ('G4',4),('F4',4),
+        ('G4',4),('C5',2),('F5',2),
     ]
     mel_Dp = [
         ('B4',2),('E5',2),('G#5',2),('E5',2),
         ('B4',4),('E5',2),('G#5',2),
-        ('A5',2),('G5',2),('F5',2),('E5',2),
-        ('D5',4),('C5',4),
+        ('A5',2),('G#5',2),('F5',2),('E5',2),
+        ('D5',4),('B4',2),('E5',2),
     ]
-    ch2 = mel_A + mel_B + mel_C + mel_D + mel_Ap + mel_Bp + mel_Cp + mel_Dp
+    mel_break_A = [
+        ('A4',2),('REST',2),('C5',2),('E5',2),
+        ('A5',4),('E5',4),
+        ('C5',2),('REST',2),('E5',2),('A5',2),
+        ('B5',4),('A5',4),
+    ]
+    mel_break_B = [
+        ('G4',2),('REST',2),('B4',2),('D5',2),
+        ('G5',4),('D5',4),
+        ('B4',2),('REST',2),('D5',2),('G5',2),
+        ('A5',4),('G5',4),
+    ]
+    mel_break_C = [
+        ('F4',2),('REST',2),('A4',2),('C5',2),
+        ('F5',4),('C5',4),
+        ('A4',2),('REST',2),('C5',2),('F5',2),
+        ('G5',4),('F5',4),
+    ]
+    mel_break_D = [
+        ('E4',2),('REST',2),('G#4',2),('B4',2),
+        ('E5',4),('B4',4),
+        ('G#4',2),('REST',2),('B4',2),('E5',2),
+        ('F5',4),('E5',4),
+    ]
+    mel_turn_A = [
+        ('E5',2),('A5',2),('C6',2),('E6',2),
+        ('C6',4),('A5',2),('E5',2),
+        ('C6',2),('A5',2),('E5',2),('C5',2),
+        ('B4',4),('A4',4),
+    ]
+    mel_turn_B = [
+        ('D5',2),('G5',2),('B5',2),('D6',2),
+        ('B5',4),('G5',2),('D5',2),
+        ('C6',2),('B5',2),('A5',2),('G5',2),
+        ('A5',4),('G5',4),
+    ]
+    mel_turn_C = [
+        ('C5',2),('F5',2),('A5',2),('C6',2),
+        ('A5',4),('F5',2),('C5',2),
+        ('D5',2),('C5',2),('Bb4',2),('A4',2),
+        ('G4',4),('F4',4),
+    ]
+    mel_turn_D = [
+        ('B4',2),('E5',2),('G#5',2),('B5',2),
+        ('G#5',4),('E5',2),('B4',2),
+        ('E5',2),('G#5',2),('B5',2),('E6',2),
+        ('D6',4),('G#5',4),
+    ]
 
-    # --- Ch3: bajo (triangular), 8 notas por compás, raíz-quinta ---
+    ch2 = (
+        mel_A + mel_B + mel_C + mel_D +
+        mel_Ap + mel_Bp + mel_Cp + mel_Dp +
+        mel_break_A + mel_break_B + mel_break_C + mel_break_D +
+        mel_turn_A + mel_turn_B + mel_turn_C + mel_turn_D
+    )
+
     bass_per = {
         'Am': [('A2',2),('A2',2),('E3',2),('A2',2),
                ('A2',2),('E3',2),('A2',2),('A2',2)],
@@ -359,7 +416,6 @@ def tune_battle():
     }
     ch3 = build_sequence(bass_per, chord_seq)
 
-    # --- Ch4: batería 4/4 con hi-hats en 8ths ---
     drum_pattern = {
         0:  'kh',
         2:  'h',
@@ -371,14 +427,13 @@ def tune_battle():
         14: 'H',
     }
 
-    # Render cada canal
-    a1 = render_channel(ch1, six, 'square', vol=0.09, duty=0.25,
+    a1 = render_channel(ch1, six, 'square', vol=0.078, duty=0.25,
                         attack=0.001, decay=0.04, sustain=0.4, release=0.02)
-    a2 = render_channel(ch2, six, 'square', vol=0.14, duty=0.5,
+    a2 = render_channel(ch2, six, 'square', vol=0.132, duty=0.5,
                         attack=0.003, decay=0.06, sustain=0.75, release=0.06)
-    a3 = render_channel(ch3, six, 'triangle', vol=0.13,
+    a3 = render_channel(ch3, six, 'triangle', vol=0.132,
                         attack=0.004, decay=0.05, sustain=0.7, release=0.05)
-    a4 = render_drums(drum_pattern, six, bars=16)
+    a4 = _scale(render_drums(drum_pattern, six, bars=32), 0.72)
 
     return _mix(a1, a2, a3, a4)
 
@@ -526,6 +581,88 @@ def tune_victory():
     return _mix(a1, a2, a3, a4)
 
 
+def tune_capture_fanfare():
+    """Captura: hook corto en Sol Mayor (~2.1s). Arpegio ascendente, cadencia
+    breve y nota alta sostenida — al estilo 'item get' clásico."""
+    bpm = 168
+    six = sixteenth_at(bpm)
+
+    # Lead: arpegio rápido G-B-D-G, escalón al D7, cadencia y hold en G6
+    ch1 = [
+        ('G5',1),('B5',1),('D6',1),('G6',1),    # arpegio (4)
+        ('D6',1),('G6',1),('B6',1),('D7',1),    # arpegio alto (4)
+        ('B6',2),('A6',2),                       # cadencia descendente (4)
+        ('G6',12),                                # hold final (12)
+    ]
+    # Mid: entra en el segundo beat con armonía paralela y sostiene la tónica
+    ch2 = [
+        ('REST',8),
+        ('G5',2),('B5',2),('D6',2),('G6',2),    # arpegio en eco (8)
+        ('D6',8),                                 # acompaña el hold (8)
+    ]
+    # Bass: I - V - I
+    ch3 = [
+        ('G3',8),
+        ('D3',8),
+        ('G3',8),
+    ]
+    # Solo el primer compás de batería; el hold queda limpio
+    drum = {0:'k', 4:'h', 8:'s', 12:'kh'}
+
+    a1 = render_channel(ch1, six, 'square', vol=0.115, duty=0.25,
+                        attack=0.001, decay=0.03, sustain=0.65, release=0.04)
+    a2 = render_channel(ch2, six, 'square', vol=0.090, duty=0.5,
+                        attack=0.004, decay=0.05, sustain=0.78, release=0.07)
+    a3 = render_channel(ch3, six, 'triangle', vol=0.105,
+                        attack=0.005, decay=0.06, sustain=0.72, release=0.09)
+    a4 = _scale(render_drums(drum, six, bars=1), 0.42)
+    return _mix(a1, a2, a3, a4)
+
+
+def tune_trainer_victory():
+    """Victoria contra NPC: hook breve y triunfal en La Mayor (~2.3s).
+    Hits punchy + arpegio rápido + nota alta sostenida."""
+    bpm = 180
+    six = sixteenth_at(bpm)
+
+    # Lead: stinger A6, arpegio ascendente, cadencia y hold
+    ch1 = [
+        ('A5',2),('REST',1),('A5',1),           # llamada (4)
+        ('A5',1),('C#6',1),('E6',1),('A6',1),   # arpegio A mayor (4)
+        ('B6',2),('A6',2),                       # cadencia (4)
+        ('A6',16),                                # hold heroico (16)
+    ]
+    # Mid: armoniza tercera abajo, hold en E5 (V) que tensiona el final
+    ch2 = [
+        ('C#5',2),('REST',1),('C#5',1),
+        ('C#5',1),('E5',1),('A5',1),('C#6',1),
+        ('E6',2),('C#6',2),
+        ('E5',16),
+    ]
+    # Bass triangle: I - V - I marcado
+    ch3 = [
+        ('A3',4),
+        ('A3',4),
+        ('E3',4),
+        ('A3',4),
+        ('A3',8),('E3',8),
+    ]
+    # Batería pegando en cada hit, hat en el hold
+    drum = {
+        0:'k', 4:'sH',
+        8:'k', 12:'s',
+    }
+
+    a1 = render_channel(ch1, six, 'square', vol=0.110, duty=0.125,
+                        attack=0.001, decay=0.025, sustain=0.55, release=0.04)
+    a2 = render_channel(ch2, six, 'square', vol=0.085, duty=0.5,
+                        attack=0.002, decay=0.05, sustain=0.74, release=0.07)
+    a3 = render_channel(ch3, six, 'triangle', vol=0.115,
+                        attack=0.003, decay=0.05, sustain=0.72, release=0.08)
+    a4 = _scale(render_drums(drum, six, bars=1), 0.50)
+    return _mix(a1, a2, a3, a4)
+
+
 # =============================================================
 # SFX · sintetizados con el mismo pipeline
 # =============================================================
@@ -607,6 +744,22 @@ def sfx_levelup():
     six = sixteenth_at(300)  # fast
     return render_channel(notes, six, 'square', vol=0.22, duty=0.5,
                           attack=0.001, decay=0.015, sustain=0.6, release=0.04)
+
+def sfx_item_get():
+    """Mini fanfare de objeto: brillante, corto y distinto de confirmar."""
+    six = sixteenth_at(360)
+    lead = render_channel(
+        [('G5', 1), ('B5', 1), ('D6', 1), ('G6', 3)],
+        six, 'square', vol=0.20, duty=0.5,
+        attack=0.001, decay=0.02, sustain=0.55, release=0.06)
+    echo = [0.0] * int(SR * 0.035) + render_channel(
+        [('D6', 1), ('G6', 2)],
+        six, 'square', vol=0.11, duty=0.25,
+        attack=0.001, decay=0.02, sustain=0.45, release=0.07)
+    sparkle = _noise(int(SR * 0.09))
+    _adsr(sparkle, 0.001, 0.015, 0.20, 0.04)
+    sparkle = _scale(sparkle, 0.08)
+    return _mix(lead, echo, sparkle)
 
 def sfx_warp():
     # Sweep ascendente + noise
@@ -753,104 +906,320 @@ def sfx_select():
 # Catálogo
 # =============================================================
 def tune_town():
-    """Pueblo: alegre y caminado. Sol Mayor, 124 BPM, 4 canales."""
-    bpm = 124
+    """Villa Brezo: cálida y caminable. Sol Mayor, 112 BPM, 4 canales.
+
+    Comparte el motivo melódico con `tune_interior`, pero aquí respira como
+    tema de plaza: bajo andante, arpegio luminoso y percusión de paseo.
+    """
+    bpm = 112
     six = sixteenth_at(bpm)
-    chord_seq = ['G','D','Em','C','G','D','C','D'] * 2
-    mel_per = {
-        'G':  [('D5',2),('G5',2),('B5',4),('A5',2),('G5',2),('D5',4)],
-        'D':  [('A4',2),('D5',2),('F#5',4),('E5',2),('D5',2),('A4',4)],
-        'Em': [('G4',2),('B4',2),('E5',4),('D5',2),('B4',2),('G4',4)],
-        'C':  [('E4',2),('G4',2),('C5',4),('B4',2),('A4',2),('G4',4)],
-    }
+    chord_seq = ['G','D','Em','C','G','Bm','C','D',
+                 'G','D','Em','C','Am','C','D','G']
+
+    motif_a = [
+        ('G4',2),('B4',2),('D5',2),('E5',2),
+        ('D5',4),('B4',2),('A4',2),
+    ]
+    motif_b = [
+        ('G4',2),('A4',2),('B4',2),('D5',2),
+        ('E5',4),('D5',4),
+    ]
+    motif_c = [
+        ('E5',2),('D5',2),('B4',2),('G4',2),
+        ('A4',4),('B4',2),('D5',2),
+    ]
+    motif_d = [
+        ('C5',2),('B4',2),('A4',2),('G4',2),
+        ('A4',4),('D5',4),
+    ]
+    motif_e = [
+        ('G4',2),('B4',2),('D5',2),('G5',2),
+        ('F#5',4),('D5',4),
+    ]
+    motif_f = [
+        ('E5',2),('G5',2),('F#5',2),('E5',2),
+        ('D5',4),('B4',4),
+    ]
+    motif_g = [
+        ('C5',2),('E5',2),('D5',2),('C5',2),
+        ('B4',4),('A4',4),
+    ]
+    motif_h = [
+        ('D5',2),('E5',2),('F#5',2),('A5',2),
+        ('G5',8),
+    ]
+    ch2 = motif_a + motif_b + motif_c + motif_d + motif_e + motif_f + motif_g + motif_h
+    ch2 += motif_a + motif_b + motif_c + motif_d + motif_g + motif_c + motif_d + motif_h
+
     arp_per = {
-        'G':  [('G4',1),('B4',1),('D5',1),('B4',1)] * 4,
-        'D':  [('D4',1),('F#4',1),('A4',1),('F#4',1)] * 4,
-        'Em': [('E4',1),('G4',1),('B4',1),('G4',1)] * 4,
-        'C':  [('C4',1),('E4',1),('G4',1),('E4',1)] * 4,
+        'G':  [('G4',2),('B4',2),('D5',2),('B4',2),
+               ('G4',2),('B4',2),('D5',2),('E5',2)],
+        'D':  [('D4',2),('F#4',2),('A4',2),('F#4',2),
+               ('D4',2),('F#4',2),('A4',2),('D5',2)],
+        'Em': [('E4',2),('G4',2),('B4',2),('G4',2),
+               ('E4',2),('G4',2),('B4',2),('D5',2)],
+        'C':  [('C4',2),('E4',2),('G4',2),('E4',2),
+               ('C4',2),('E4',2),('G4',2),('B4',2)],
+        'Bm': [('B3',2),('D4',2),('F#4',2),('D4',2),
+               ('B3',2),('D4',2),('F#4',2),('A4',2)],
+        'Am': [('A3',2),('C4',2),('E4',2),('C4',2),
+               ('A3',2),('C4',2),('E4',2),('G4',2)],
     }
     bass_per = {
-        'G':  [('G2',2)]*4 + [('D3',2)]*4,
-        'D':  [('D2',2)]*4 + [('A2',2)]*4,
-        'Em': [('E2',2)]*4 + [('B2',2)]*4,
-        'C':  [('C3',2)]*4 + [('G2',2)]*4,
+        'G':  [('G2',4),('D3',4),('B2',4),('D3',4)],
+        'D':  [('D2',4),('A2',4),('F#2',4),('A2',4)],
+        'Em': [('E2',4),('B2',4),('G2',4),('B2',4)],
+        'C':  [('C3',4),('G2',4),('E3',4),('G2',4)],
+        'Bm': [('B2',4),('F#2',4),('D3',4),('F#2',4)],
+        'Am': [('A2',4),('E3',4),('C3',4),('E3',4)],
     }
     ch1 = build_sequence(arp_per, chord_seq)
-    ch2 = build_sequence(mel_per, chord_seq)
     ch3 = build_sequence(bass_per, chord_seq)
-    drum_pattern = {0:'kh', 4:'sh', 6:'h', 8:'kh', 12:'sh', 14:'h'}
-    a1 = render_channel(ch1, six, 'square', vol=0.07, duty=0.125,
-                        attack=0.003, decay=0.04, sustain=0.5, release=0.03)
-    a2 = render_channel(ch2, six, 'square', vol=0.13, duty=0.5,
-                        attack=0.005, decay=0.06, sustain=0.75, release=0.07)
-    a3 = render_channel(ch3, six, 'triangle', vol=0.13,
-                        attack=0.005, decay=0.05, sustain=0.7, release=0.05)
-    a4 = render_drums(drum_pattern, six, bars=16)
+    drum_pattern = {0:'h', 2:'h', 4:'kh', 6:'h',
+                    8:'h', 10:'h', 12:'kh', 14:'h'}
+    a1 = render_channel(ch1, six, 'square', vol=0.055, duty=0.125,
+                        attack=0.004, decay=0.065, sustain=0.48, release=0.045)
+    a2 = render_channel(ch2, six, 'square', vol=0.125, duty=0.5,
+                        attack=0.006, decay=0.085, sustain=0.76, release=0.08)
+    a3 = render_channel(ch3, six, 'triangle', vol=0.105,
+                        attack=0.006, decay=0.06, sustain=0.72, release=0.06)
+    a4 = _scale(render_drums(drum_pattern, six, bars=16), 0.26)
     return _mix(a1, a2, a3, a4)
 
 
 def tune_route():
-    """Sendero: aventurero con kick fuerte. Re menor, 134 BPM."""
-    bpm = 134
+    """Sendero Musgo: ruta verde, viva y caminable. Sol Mayor, 124 BPM."""
+    bpm = 124
     six = sixteenth_at(bpm)
-    chord_seq = ['Dm','Bb','F','C','Dm','Bb','C','Dm'] * 2
-    mel_per = {
-        'Dm': [('D5',2),('F5',2),('A5',2),('F5',2),('D5',2),('A4',2),('D5',4)],
-        'Bb': [('F5',2),('Bb5',2),('D6',2),('Bb5',2),('F5',2),('D5',2),('F5',4)],
-        'F':  [('C5',2),('F5',2),('A5',2),('F5',2),('C5',2),('A4',2),('C5',4)],
-        'C':  [('E5',2),('G5',2),('C6',2),('G5',2),('E5',2),('C5',2),('E5',4)],
+    chord_seq = [
+        'G','D','Em','C','G','D','C','D',
+        'G','Bm','Em','C','Am','C','D','G',
+        'Em','C','G','D','C','Am','D','D',
+    ]
+
+    mel_main = {
+        'G':  [('D5',2),('G5',2),('B5',2),('A5',2),('G5',4),('D5',4)],
+        'D':  [('A4',2),('D5',2),('F#5',2),('A5',2),('G5',4),('F#5',4)],
+        'Em': [('B4',2),('E5',2),('G5',2),('F#5',2),('E5',4),('B4',4)],
+        'C':  [('G4',2),('C5',2),('E5',2),('D5',2),('C5',4),('G4',4)],
+        'Bm': [('F#4',2),('B4',2),('D5',2),('E5',2),('D5',4),('B4',4)],
+        'Am': [('A4',2),('C5',2),('E5',2),('D5',2),('C5',4),('A4',4)],
     }
+    mel_lift = {
+        'G':  [('G5',4),('B5',2),('A5',2),('G5',4),('D5',4)],
+        'D':  [('F#5',4),('A5',2),('G5',2),('F#5',4),('D5',4)],
+        'Em': [('E5',4),('G5',2),('B5',2),('A5',4),('G5',4)],
+        'C':  [('C5',4),('E5',2),('G5',2),('F#5',4),('E5',4)],
+        'Bm': [('B4',4),('D5',2),('F#5',2),('E5',4),('D5',4)],
+        'Am': [('A4',4),('C5',2),('E5',2),('D5',4),('C5',4)],
+    }
+    mel_turn = {
+        'G':  [('B5',2),('A5',2),('G5',2),('D5',2),('E5',4),('D5',4)],
+        'D':  [('A5',2),('F#5',2),('D5',2),('F#5',2),('A5',4),('D6',4)],
+        'Em': [('G5',2),('E5',2),('B4',2),('E5',2),('G5',4),('B5',4)],
+        'C':  [('E5',2),('C5',2),('G4',2),('C5',2),('E5',4),('G5',4)],
+        'Bm': [('D5',2),('B4',2),('F#4',2),('B4',2),('D5',4),('F#5',4)],
+        'Am': [('C5',2),('A4',2),('E4',2),('A4',2),('C5',4),('E5',4)],
+    }
+    ch2 = []
+    for i, chord in enumerate(chord_seq):
+        if i >= 16:
+            ch2.extend(mel_turn[chord])
+        elif i >= 8:
+            ch2.extend(mel_lift[chord])
+        else:
+            ch2.extend(mel_main[chord])
+
     arp_per = {
-        'Dm': [('D4',1),('F4',1),('A4',1),('D5',1),('A4',1),('F4',1),('D4',1),('A3',1)] * 2,
-        'Bb': [('Bb3',1),('D4',1),('F4',1),('Bb4',1),('F4',1),('D4',1),('Bb3',1),('F3',1)] * 2,
-        'F':  [('F3',1),('A3',1),('C4',1),('F4',1),('C4',1),('A3',1),('F3',1),('C3',1)] * 2,
-        'C':  [('C4',1),('E4',1),('G4',1),('C5',1),('G4',1),('E4',1),('C4',1),('G3',1)] * 2,
+        'G':  [('G4',1),('B4',1),('D5',1),('G5',1),
+               ('D5',1),('B4',1),('G4',1),('D4',1)] * 2,
+        'D':  [('D4',1),('F#4',1),('A4',1),('D5',1),
+               ('A4',1),('F#4',1),('D4',1),('A3',1)] * 2,
+        'Em': [('E4',1),('G4',1),('B4',1),('E5',1),
+               ('B4',1),('G4',1),('E4',1),('B3',1)] * 2,
+        'C':  [('C4',1),('E4',1),('G4',1),('C5',1),
+               ('G4',1),('E4',1),('C4',1),('G3',1)] * 2,
+        'Bm': [('B3',1),('D4',1),('F#4',1),('B4',1),
+               ('F#4',1),('D4',1),('B3',1),('F#3',1)] * 2,
+        'Am': [('A3',1),('C4',1),('E4',1),('A4',1),
+               ('E4',1),('C4',1),('A3',1),('E3',1)] * 2,
     }
     bass_per = {
-        'Dm': [('D2',2),('D2',2),('A2',2),('D2',2),('D2',2),('A2',2),('D2',2),('A2',2)],
-        'Bb': [('Bb2',2)]*4 + [('F3',2)]*4,
-        'F':  [('F2',2)]*4 + [('C3',2)]*4,
-        'C':  [('C3',2)]*4 + [('G2',2)]*4,
+        'G':  [('G2',2),('D3',2),('G2',2),('B2',2),
+               ('G2',2),('D3',2),('B2',2),('D3',2)],
+        'D':  [('D2',2),('A2',2),('D3',2),('F#2',2),
+               ('D2',2),('A2',2),('F#2',2),('A2',2)],
+        'Em': [('E2',2),('B2',2),('E3',2),('G2',2),
+               ('E2',2),('B2',2),('G2',2),('B2',2)],
+        'C':  [('C3',2),('G2',2),('C3',2),('E3',2),
+               ('C3',2),('G2',2),('E3',2),('G2',2)],
+        'Bm': [('B2',2),('F#2',2),('B2',2),('D3',2),
+               ('B2',2),('F#2',2),('D3',2),('F#2',2)],
+        'Am': [('A2',2),('E3',2),('A2',2),('C3',2),
+               ('A2',2),('E3',2),('C3',2),('E3',2)],
     }
     ch1 = build_sequence(arp_per, chord_seq)
-    ch2 = build_sequence(mel_per, chord_seq)
     ch3 = build_sequence(bass_per, chord_seq)
     drum_pattern = {0:'kh', 2:'h', 4:'sh', 6:'h',
-                    8:'kkh', 10:'h', 12:'sh', 14:'H'}
-    a1 = render_channel(ch1, six, 'square', vol=0.08, duty=0.25,
-                        attack=0.001, decay=0.03, sustain=0.5, release=0.02)
-    a2 = render_channel(ch2, six, 'square', vol=0.14, duty=0.5,
-                        attack=0.003, decay=0.05, sustain=0.75, release=0.06)
-    a3 = render_channel(ch3, six, 'triangle', vol=0.14,
-                        attack=0.004, decay=0.04, sustain=0.7, release=0.05)
-    a4 = render_drums(drum_pattern, six, bars=16)
+                    8:'h', 10:'kh', 12:'sh', 14:'h'}
+    a1 = render_channel(ch1, six, 'square', vol=0.055, duty=0.125,
+                        attack=0.001, decay=0.035, sustain=0.42, release=0.022)
+    a2 = render_channel(ch2, six, 'square', vol=0.124, duty=0.5,
+                        attack=0.003, decay=0.065, sustain=0.74, release=0.075)
+    a3 = render_channel(ch3, six, 'triangle', vol=0.115,
+                        attack=0.004, decay=0.05, sustain=0.70, release=0.055)
+    a4 = _scale(render_drums(drum_pattern, six, bars=24), 0.46)
+    return _mix(a1, a2, a3, a4)
+
+
+def tune_echo_valley():
+    """Valle Eco: amplio y misterioso, con llamadas y respuestas. Mi menor."""
+    bpm = 98
+    six = sixteenth_at(bpm)
+    chord_seq = [
+        'Em','C','G','D','Em','C','Am','B',
+        'Em','C','G','D','C','Am','B','B',
+    ]
+
+    call_per = {
+        'Em': [('E5',4),('G5',2),('B5',2),('D6',4),('B5',4)],
+        'C':  [('E5',4),('G5',2),('C6',2),('B5',4),('G5',4)],
+        'G':  [('D5',4),('G5',2),('B5',2),('A5',4),('G5',4)],
+        'D':  [('F#5',4),('A5',2),('D6',2),('C6',4),('A5',4)],
+        'Am': [('E5',4),('A5',2),('C6',2),('B5',4),('A5',4)],
+        'B':  [('F#5',4),('B5',2),('D#6',2),('C6',4),('B5',4)],
+    }
+    echo_per = {
+        'Em': [('REST',4),('B4',4),('G4',4),('E4',4)],
+        'C':  [('REST',4),('G4',4),('E4',4),('C4',4)],
+        'G':  [('REST',4),('D5',4),('B4',4),('G4',4)],
+        'D':  [('REST',4),('A4',4),('F#4',4),('D4',4)],
+        'Am': [('REST',4),('E5',4),('C5',4),('A4',4)],
+        'B':  [('REST',4),('F#5',4),('D#5',4),('B4',4)],
+    }
+    bass_per = {
+        'Em': [('E2',8),('B2',8)],
+        'C':  [('C3',8),('G2',8)],
+        'G':  [('G2',8),('D3',8)],
+        'D':  [('D2',8),('A2',8)],
+        'Am': [('A2',8),('E3',8)],
+        'B':  [('B2',8),('F#2',8)],
+    }
+
+    ch2 = build_sequence(call_per, chord_seq)
+    ch1 = build_sequence(echo_per, chord_seq)
+    ch3 = build_sequence(bass_per, chord_seq)
+    pulse = {0:'h', 4:'h', 8:'h', 12:'H'}
+    a1 = render_channel(ch1, six, 'square', vol=0.045, duty=0.125,
+                        attack=0.012, decay=0.10, sustain=0.58, release=0.18)
+    a2 = render_channel(ch2, six, 'square', vol=0.108, duty=0.5,
+                        attack=0.010, decay=0.09, sustain=0.76, release=0.16)
+    a3 = render_channel(ch3, six, 'triangle', vol=0.095,
+                        attack=0.012, decay=0.10, sustain=0.74, release=0.16)
+    a4 = _scale(render_drums(pulse, six, bars=16), 0.20)
     return _mix(a1, a2, a3, a4)
 
 
 def tune_interior():
-    """Casas e interiores: calmado, casi ambient. La menor, 76 BPM, 3/4."""
-    bpm = 76
+    """Casas e interiores: la misma memoria de Villa Brezo, en voz baja."""
+    bpm = 84
     six = sixteenth_at(bpm)
-    chord_seq = ['Am','F','G','Am','Am','F','C','Am']
-    mel_per = {
-        'Am': [('A4',4),('C5',4),('E5',4)],
-        'F':  [('F4',4),('A4',4),('C5',4)],
-        'G':  [('G4',4),('B4',4),('D5',4)],
-        'C':  [('C5',4),('E5',4),('G5',4)],
+    chord_seq = ['G','D','Em','C','G','Bm','C','D',
+                 'G','D','Em','C','G','Em','C','G']
+
+    ch2 = [
+        ('G4',4),('B4',4),('D5',4),('E5',4),
+        ('D5',8),('B4',4),('A4',4),
+        ('G4',4),('A4',4),('B4',4),('D5',4),
+        ('E5',6),('REST',2),('D5',8),
+        ('E5',4),('D5',4),('B4',4),('G4',4),
+        ('A4',8),('B4',4),('D5',4),
+        ('C5',4),('B4',4),('A4',4),('G4',4),
+        ('A4',6),('REST',2),('D5',8),
+        ('G4',8),('B4',4),('D5',4),
+        ('F#5',4),('E5',4),('D5',4),('B4',4),
+        ('E5',4),('D5',4),('B4',4),('A4',4),
+        ('G4',8),('E4',4),('G4',4),
+        ('B4',4),('D5',4),('G5',4),('F#5',4),
+        ('E5',8),('D5',4),('B4',4),
+        ('C5',4),('E5',4),('D5',4),('C5',4),
+        ('B4',8),('G4',8),
+    ]
+    ch1_per = {
+        'G':  [('REST',4),('D5',4),('B4',4),('D5',4)],
+        'D':  [('REST',4),('A4',4),('F#4',4),('A4',4)],
+        'Em': [('REST',4),('B4',4),('G4',4),('B4',4)],
+        'C':  [('REST',4),('G4',4),('E4',4),('G4',4)],
+        'Bm': [('REST',4),('F#4',4),('D4',4),('F#4',4)],
     }
     bass_per = {
-        'Am': [('A2',12)],
-        'F':  [('F2',12)],
-        'G':  [('G2',12)],
-        'C':  [('C3',12)],
+        'G':  [('G2',8),('D3',8)],
+        'D':  [('D2',8),('A2',8)],
+        'Em': [('E2',8),('B2',8)],
+        'C':  [('C3',8),('G2',8)],
+        'Bm': [('B2',8),('F#2',8)],
     }
+    ch1 = build_sequence(ch1_per, chord_seq)
+    ch3 = build_sequence(bass_per, chord_seq)
+    a1 = render_channel(ch1, six, 'square', vol=0.042, duty=0.125,
+                        attack=0.018, decay=0.12, sustain=0.58, release=0.20)
+    a2 = render_channel(ch2, six, 'square', vol=0.098, duty=0.5,
+                        attack=0.018, decay=0.13, sustain=0.76, release=0.24)
+    a3 = render_channel(ch3, six, 'triangle', vol=0.088,
+                        attack=0.02, decay=0.14, sustain=0.72, release=0.22)
+    return _mix(a1, a2, a3)
+
+
+def tune_lab():
+    """Laboratorio: curioso y limpio, con el motivo de Brezo en modo técnico."""
+    bpm = 96
+    six = sixteenth_at(bpm)
+    chord_seq = ['G','D','Em','C','G','Bm','C','D',
+                 'G','D','Em','C','Am','C','D','G']
+
+    mel_per = {
+        'G':  [('B4',2),('D5',2),('G5',4),('F#5',2),('E5',2),('D5',4)],
+        'D':  [('A4',2),('D5',2),('F#5',4),('E5',2),('D5',2),('A4',4)],
+        'Em': [('B4',2),('E5',2),('G5',4),('F#5',2),('E5',2),('B4',4)],
+        'C':  [('G4',2),('C5',2),('E5',4),('D5',2),('C5',2),('G4',4)],
+        'Bm': [('F#4',2),('B4',2),('D5',4),('C5',2),('B4',2),('F#4',4)],
+        'Am': [('A4',2),('C5',2),('E5',4),('D5',2),('C5',2),('A4',4)],
+    }
+    arp_per = {
+        'G':  [('G4',1),('B4',1),('D5',1),('G5',1),
+               ('D5',1),('B4',1),('G4',1),('D4',1)] * 2,
+        'D':  [('D4',1),('F#4',1),('A4',1),('D5',1),
+               ('A4',1),('F#4',1),('D4',1),('A3',1)] * 2,
+        'Em': [('E4',1),('G4',1),('B4',1),('E5',1),
+               ('B4',1),('G4',1),('E4',1),('B3',1)] * 2,
+        'C':  [('C4',1),('E4',1),('G4',1),('C5',1),
+               ('G4',1),('E4',1),('C4',1),('G3',1)] * 2,
+        'Bm': [('B3',1),('D4',1),('F#4',1),('B4',1),
+               ('F#4',1),('D4',1),('B3',1),('F#3',1)] * 2,
+        'Am': [('A3',1),('C4',1),('E4',1),('A4',1),
+               ('E4',1),('C4',1),('A3',1),('E3',1)] * 2,
+    }
+    bass_per = {
+        'G':  [('G2',8),('D3',8)],
+        'D':  [('D2',8),('A2',8)],
+        'Em': [('E2',8),('B2',8)],
+        'C':  [('C3',8),('G2',8)],
+        'Bm': [('B2',8),('F#2',8)],
+        'Am': [('A2',8),('E3',8)],
+    }
+    tick = {0:'h', 4:'h', 8:'h', 12:'h'}
+
+    ch1 = build_sequence(arp_per, chord_seq)
     ch2 = build_sequence(mel_per, chord_seq)
     ch3 = build_sequence(bass_per, chord_seq)
-    a2 = render_channel(ch2, six, 'square', vol=0.13, duty=0.5,
-                        attack=0.015, decay=0.10, sustain=0.8, release=0.18)
-    a3 = render_channel(ch3, six, 'triangle', vol=0.12,
-                        attack=0.015, decay=0.10, sustain=0.8, release=0.15)
-    return _mix(a2, a3)
+    a1 = render_channel(ch1, six, 'square', vol=0.042, duty=0.125,
+                        attack=0.001, decay=0.035, sustain=0.42, release=0.025)
+    a2 = render_channel(ch2, six, 'square', vol=0.110, duty=0.5,
+                        attack=0.006, decay=0.08, sustain=0.74, release=0.09)
+    a3 = render_channel(ch3, six, 'triangle', vol=0.090,
+                        attack=0.008, decay=0.08, sustain=0.70, release=0.10)
+    a4 = _scale(render_drums(tick, six, bars=16), 0.18)
+    return _mix(a1, a2, a3, a4)
 
 
 def tune_gym():
@@ -890,13 +1259,289 @@ def tune_gym():
     return _mix(a2, a3, a4)
 
 
+def tune_trainer_battle():
+    """Entrenador: duelo enérgico con más desarrollo y loop de 32 compases."""
+    bpm = 160
+    six = sixteenth_at(bpm)
+    chord_seq = ['Dm','Dm','Bb','C','Dm','F','C','A'] * 4
+
+    arp_per = {
+        'Dm': [('D4',1),('F4',1),('A4',1),('D5',1),
+               ('A4',1),('F4',1),('D4',1),('A3',1)] * 2,
+        'Bb': [('Bb3',1),('D4',1),('F4',1),('Bb4',1),
+               ('F4',1),('D4',1),('Bb3',1),('F3',1)] * 2,
+        'C':  [('C4',1),('E4',1),('G4',1),('C5',1),
+               ('G4',1),('E4',1),('C4',1),('G3',1)] * 2,
+        'F':  [('F3',1),('A3',1),('C4',1),('F4',1),
+               ('C4',1),('A3',1),('F3',1),('C3',1)] * 2,
+        'A':  [('A3',1),('C#4',1),('E4',1),('A4',1),
+               ('E4',1),('C#4',1),('A3',1),('E3',1)] * 2,
+    }
+    bass_per = {
+        'Dm': [('D2',2),('D2',2),('A2',2),('D2',2),
+               ('D2',2),('A2',2),('D2',2),('A2',2)],
+        'Bb': [('Bb2',2),('Bb2',2),('F3',2),('Bb2',2),
+               ('Bb2',2),('F3',2),('Bb2',2),('F2',2)],
+        'C':  [('C3',2),('C3',2),('G2',2),('C3',2),
+               ('C3',2),('G2',2),('C3',2),('G2',2)],
+        'F':  [('F2',2),('F2',2),('C3',2),('F2',2),
+               ('F2',2),('C3',2),('F2',2),('C3',2)],
+        'A':  [('A2',2),('A2',2),('E3',2),('A2',2),
+               ('A2',2),('E3',2),('A2',2),('C#3',2)],
+    }
+
+    phrase_a = [
+        ('A4',2),('D5',2),('F5',2),('E5',2),
+        ('D5',4),('A4',2),('C5',2),
+        ('D5',2),('F5',2),('A5',2),('F5',2),
+        ('E5',4),('A4',2),('D5',2),
+    ]
+    phrase_b = [
+        ('F5',2),('Bb5',2),('A5',2),('F5',2),
+        ('D5',4),('F5',2),('Bb5',2),
+        ('G5',2),('C6',2),('Bb5',2),('G5',2),
+        ('E5',4),('G5',2),('C6',2),
+    ]
+    phrase_c = [
+        ('A5',2),('F5',2),('D5',2),('F5',2),
+        ('A5',2),('C6',2),('A5',4),
+        ('C6',2),('A5',2),('F5',2),('C5',2),
+        ('F5',4),('A5',4),
+    ]
+    phrase_d = [
+        ('G5',2),('E5',2),('C5',2),('E5',2),
+        ('G5',4),('C6',4),
+        ('E5',2),('F5',2),('G5',2),('A5',2),
+        ('C#6',4),('E5',4),
+    ]
+    phrase_a2 = [
+        ('D5',2),('F5',2),('A5',2),('C6',2),
+        ('A5',4),('F5',2),('D5',2),
+        ('F5',2),('A5',2),('D6',2),('C6',2),
+        ('A5',4),('F5',4),
+    ]
+    phrase_b2 = [
+        ('Bb5',2),('A5',2),('F5',2),('D5',2),
+        ('F5',4),('Bb5',4),
+        ('C6',2),('Bb5',2),('G5',2),('E5',2),
+        ('G5',4),('C6',4),
+    ]
+    phrase_c2 = [
+        ('A5',2),('F5',2),('D5',2),('F5',2),
+        ('A5',4),('D6',4),
+        ('C6',2),('A5',2),('F5',2),('C5',2),
+        ('F5',4),('A5',4),
+    ]
+    phrase_d2 = [
+        ('G5',2),('E5',2),('C5',2),('E5',2),
+        ('G5',4),('C6',4),
+        ('A4',2),('C#5',2),('E5',2),('A5',2),
+        ('G5',4),('E5',4),
+    ]
+    phrase_break_a = [
+        ('D5',2),('REST',2),('D5',2),('F5',2),
+        ('A5',4),('F5',4),
+        ('C6',4),('A5',4),('F5',4),('D5',4),
+    ]
+    phrase_break_b = [
+        ('Bb4',2),('REST',2),('D5',2),('F5',2),
+        ('Bb5',4),('A5',4),
+        ('C5',2),('REST',2),('E5',2),('G5',2),
+        ('C6',4),('Bb5',4),
+    ]
+    phrase_break_c = [
+        ('D5',2),('F5',2),('A5',2),('D6',2),
+        ('C6',4),('A5',4),
+        ('F5',2),('REST',2),('A5',2),('C6',2),
+        ('A5',4),('F5',4),
+    ]
+    phrase_break_d = [
+        ('E5',2),('G5',2),('C6',2),('G5',2),
+        ('E5',4),('C5',4),
+        ('C#5',2),('E5',2),('A5',2),('C#6',2),
+        ('E6',4),('C#6',4),
+    ]
+    phrase_turn = [
+        ('G5',2),('E5',2),('C5',2),('E5',2),
+        ('G5',2),('C6',2),('Bb5',2),('G5',2),
+        ('E5',2),('A5',2),('C#6',2),('E6',2),
+        ('C#6',4),('E6',2),('C#6',2),
+    ]
+    ch2 = (
+        phrase_a + phrase_b + phrase_c + phrase_d +
+        phrase_a2 + phrase_b2 + phrase_c2 + phrase_d2 +
+        phrase_break_a + phrase_break_b + phrase_break_c + phrase_break_d +
+        phrase_a2 + phrase_b2 + phrase_c2 + phrase_turn
+    )
+
+    ch1 = build_sequence(arp_per, chord_seq)
+    ch3 = build_sequence(bass_per, chord_seq)
+    drum_pattern = {
+        0:  'kh',
+        2:  'h',
+        4:  'sh',
+        6:  'h',
+        8:  'kh',
+        10: 'h',
+        12: 'sh',
+        13: 'h',
+        14: 'H',
+    }
+
+    a1 = render_channel(ch1, six, 'square', vol=0.07, duty=0.25,
+                        attack=0.001, decay=0.035, sustain=0.45, release=0.02)
+    a2 = render_channel(ch2, six, 'square', vol=0.14, duty=0.5,
+                        attack=0.002, decay=0.05, sustain=0.74, release=0.05)
+    a3 = render_channel(ch3, six, 'triangle', vol=0.14,
+                        attack=0.002, decay=0.035, sustain=0.72, release=0.04)
+    a4 = _scale(render_drums(drum_pattern, six, bars=32), 0.70)
+    return _mix(a1, a2, a3, a4)
+
+
+def tune_gym_battle():
+    """Líder de gimnasio: combate solemne, agresivo y con loop largo."""
+    bpm = 168
+    six = sixteenth_at(bpm)
+
+    # Rueda menor x4. El F# final queda suspendido para caer al Bm inicial.
+    chord_seq = ['Bm','Bm','G','A','Bm','D','G','F#'] * 4
+
+    arp_per = {
+        'Bm': [('B4',1),('D5',1),('F#5',1),('B5',1),
+               ('F#5',1),('D5',1),('B4',1),('F#4',1)] * 2,
+        'G':  [('G4',1),('B4',1),('D5',1),('G5',1),
+               ('D5',1),('B4',1),('G4',1),('D4',1)] * 2,
+        'A':  [('A4',1),('C#5',1),('E5',1),('A5',1),
+               ('E5',1),('C#5',1),('A4',1),('E4',1)] * 2,
+        'D':  [('D4',1),('F#4',1),('A4',1),('D5',1),
+               ('A4',1),('F#4',1),('D4',1),('A3',1)] * 2,
+        'F#': [('F#4',1),('A#4',1),('C#5',1),('F#5',1),
+               ('C#5',1),('A#4',1),('F#4',1),('C#4',1)] * 2,
+    }
+
+    bass_per = {
+        'Bm': [('B2',1),('B2',1),('F#3',1),('B2',1)] * 4,
+        'G':  [('G2',1),('G2',1),('D3',1),('G2',1)] * 4,
+        'A':  [('A2',1),('A2',1),('E3',1),('A2',1)] * 4,
+        'D':  [('D3',1),('D3',1),('A2',1),('D3',1)] * 4,
+        'F#': [('F#2',1),('F#2',1),('C#3',1),('F#2',1)] * 4,
+    }
+
+    call = [
+        ('B5',2),('F#5',1),('D5',1),('B4',2),('D5',2),
+        ('F#5',2),('A5',2),('F#5',2),('D5',2),
+        ('G5',2),('B5',1),('G5',1),('D5',2),('G5',2),
+        ('A5',2),('C#6',2),('A5',2),('E5',2),
+    ]
+    answer = [
+        ('B5',1),('A5',1),('F#5',2),('D5',2),('B4',2),
+        ('D5',1),('F#5',1),('A5',2),('B5',4),
+        ('A5',2),('F#5',2),('D5',2),('F#5',2),
+        ('C#6',2),('A#5',2),('F#5',4),
+    ]
+    lift = [
+        ('D6',2),('C#6',1),('B5',1),('A5',2),('F#5',2),
+        ('G5',2),('A5',2),('B5',4),
+        ('F#5',1),('G5',1),('A5',1),('B5',1),
+        ('C#6',2),('D6',2),('E6',2),('C#6',2),('A5',4),
+    ]
+    cadence = [
+        ('B5',2),('D6',2),('F#6',2),('D6',2),
+        ('C#6',2),('A#5',2),('F#5',4),
+        ('B5',1),('REST',1),('B5',1),('REST',1),
+        ('A5',2),('F#5',2),('D5',4),('B4',4),
+    ]
+    call_hi = [
+        ('B5',2),('D6',2),('B5',2),('F#5',2),
+        ('D5',4),('F#5',2),('A5',2),
+        ('G5',2),('B5',2),('D6',2),('B5',2),
+        ('A5',4),('C#6',4),
+    ]
+    answer_hi = [
+        ('B5',2),('A5',2),('F#5',2),('D5',2),
+        ('B4',4),('D5',2),('F#5',2),
+        ('A5',2),('C#6',2),('A#5',2),('F#5',2),
+        ('C#5',4),('F#5',4),
+    ]
+    break_a = [
+        ('B4',2),('REST',2),('B4',2),('D5',2),
+        ('F#5',4),('B5',4),
+        ('F#5',2),('REST',2),('D5',2),('F#5',2),
+        ('A5',4),('F#5',4),
+    ]
+    break_b = [
+        ('G4',2),('REST',2),('B4',2),('D5',2),
+        ('G5',4),('B5',4),
+        ('A4',2),('REST',2),('C#5',2),('E5',2),
+        ('A5',4),('C#6',4),
+    ]
+    push = [
+        ('B5',2),('F#5',2),('D5',2),('F#5',2),
+        ('B5',2),('D6',2),('B5',2),('A5',2),
+        ('D6',2),('A5',2),('F#5',2),('A5',2),
+        ('D6',2),('E6',2),('D6',2),('C#6',2),
+    ]
+    turn = [
+        ('G5',2),('B5',2),('D6',2),('G6',2),
+        ('D6',4),('B5',2),('G5',2),
+        ('F#5',2),('A#5',2),('C#6',2),('F#6',2),
+        ('E6',4),('A#5',4),
+    ]
+    ch2 = (
+        call + answer + lift + cadence +
+        call_hi + answer_hi + lift + cadence +
+        break_a + break_b + push + turn +
+        call_hi + answer_hi + lift + turn
+    )
+
+    # Dobla golpes clave por debajo para dar sensación de "líder".
+    counter = [
+        ('REST',4),('B4',2),('D5',2),('F#5',4),('D5',4),
+        ('REST',4),('G4',2),('B4',2),('D5',4),('E5',4),
+        ('REST',4),('B4',2),('D5',2),('F#5',4),('A5',4),
+        ('REST',4),('F#4',2),('A#4',2),('C#5',4),('F#5',4),
+    ] * 8
+
+    ch1 = build_sequence(arp_per, chord_seq)
+    ch3 = build_sequence(bass_per, chord_seq)
+    drum_pattern = {
+        0:  'kh',
+        2:  'h',
+        3:  'h',
+        4:  'sh',
+        6:  'h',
+        8:  'kkh',
+        10: 'h',
+        11: 'h',
+        12: 'sh',
+        14: 'sH',
+    }
+
+    a1 = render_channel(ch1, six, 'square', vol=0.040, duty=0.125,
+                        attack=0.001, decay=0.025, sustain=0.42, release=0.018)
+    a1b = render_channel(counter, six, 'square', vol=0.027, duty=0.25,
+                         attack=0.002, decay=0.035, sustain=0.48, release=0.03)
+    a2 = render_channel(ch2, six, 'square', vol=0.090, duty=0.5,
+                        attack=0.002, decay=0.045, sustain=0.76, release=0.055)
+    a3 = render_channel(ch3, six, 'triangle', vol=0.095,
+                        attack=0.002, decay=0.025, sustain=0.72, release=0.04)
+    a4 = _scale(render_drums(drum_pattern, six, bars=32), 0.36)
+    return _mix(a1, a1b, a2, a3, a4)
+
+
 TRACKS = {
     'overworld': tune_overworld,
     'town':      tune_town,
     'route':     tune_route,
+    'echo_valley': tune_echo_valley,
     'interior':  tune_interior,
+    'lab':       tune_lab,
     'gym':       tune_gym,
+    'gym_battle': tune_gym_battle,
+    'trainer_battle': tune_trainer_battle,
+    'trainer_victory': tune_trainer_victory,
     'battle':    tune_battle,
+    'capture_fanfare': tune_capture_fanfare,
     'victory':   tune_victory,
     'title':     tune_title,
 }
@@ -911,6 +1556,7 @@ SFX = {
     'damage':    sfx_damage,
     'faint':     sfx_faint,
     'levelup':   sfx_levelup,
+    'item_get':  sfx_item_get,
     'warp':      sfx_warp,
     'step':      sfx_step,
     'encounter': sfx_encounter,
@@ -925,13 +1571,14 @@ SFX = {
 
 
 # =============================================================
-# Reproductor (afplay, loop en thread)
+# Reproductor (stream gapless si está disponible; afplay como fallback)
 # =============================================================
 class AudioPlayer:
     def __init__(self, enabled=True):
         self.enabled = enabled
         self.music_proc = None
         self.music_thread = None
+        self.music_stream = None
         self.music_stop = None     # Event por thread (evita race al cambiar pista)
         self.current = None
         self._lock = threading.Lock()
@@ -950,6 +1597,53 @@ class AudioPlayer:
             if not os.path.exists(p):
                 _write_wav(fn(), p)
 
+    def _start_stream_music(self, path, stop_ev, loop):
+        if _sd is None or _np is None:
+            return None
+        data = _read_wav_int16(path)
+        if data is None or len(data) == 0:
+            return None
+        pos = 0
+
+        def callback(outdata, frames, _time_info, _status):
+            nonlocal pos
+            target = outdata[:, 0] if getattr(outdata, 'ndim', 1) == 2 else outdata
+            if stop_ev.is_set():
+                target.fill(0)
+                raise _sd.CallbackStop
+            written = 0
+            while written < frames:
+                remaining_track = len(data) - pos
+                count = min(frames - written, remaining_track)
+                target[written:written + count] = data[pos:pos + count]
+                written += count
+                pos += count
+                if pos >= len(data):
+                    if loop:
+                        pos = 0
+                    else:
+                        if written < frames:
+                            target[written:frames] = 0
+                        raise _sd.CallbackStop
+
+        stream = None
+        try:
+            stream = _sd.OutputStream(
+                samplerate=SR,
+                channels=1,
+                dtype='int16',
+                blocksize=1024,
+                callback=callback,
+            )
+            stream.start()
+            return stream
+        except Exception:
+            try:
+                stream.close()
+            except Exception:
+                pass
+            return None
+
     def play_music(self, name, loop=True):
         if not self.enabled:
             return
@@ -963,6 +1657,15 @@ class AudioPlayer:
             return
         # Event exclusivo para ESTE thread. Hilos viejos tienen el suyo ya set.
         stop_ev = threading.Event()
+
+        stream = self._start_stream_music(path, stop_ev, loop)
+        if stream is not None:
+            with self._lock:
+                self.current = name if loop else None
+                self.music_stop = stop_ev
+                self.music_stream = stream
+            return
+
         with self._lock:
             self.current = name if loop else None
             self.music_stop = stop_ev
@@ -1000,12 +1703,23 @@ class AudioPlayer:
             old_stop = self.music_stop
             old_proc = self.music_proc
             old_thread = self.music_thread
+            old_stream = self.music_stream
             self.music_stop = None
             self.music_proc = None
             self.music_thread = None
+            self.music_stream = None
             self.current = None
         if old_stop is not None:
             old_stop.set()
+        if old_stream is not None:
+            try:
+                old_stream.stop()
+            except Exception:
+                pass
+            try:
+                old_stream.close()
+            except Exception:
+                pass
         if old_proc is not None:
             try:
                 old_proc.terminate()
@@ -1064,10 +1778,24 @@ if __name__ == '__main__':
     if '--play' in sys.argv:
         which = 'battle'
         if '--overworld' in sys.argv: which = 'overworld'
+        if '--route' in sys.argv or '--moss-path' in sys.argv:
+            which = 'route'
+        if '--echo-valley' in sys.argv or '--valle-eco' in sys.argv:
+            which = 'echo_valley'
+        if '--town' in sys.argv: which = 'town'
+        if '--interior' in sys.argv: which = 'interior'
+        if '--lab' in sys.argv: which = 'lab'
         if '--title' in sys.argv: which = 'title'
+        if '--gym-battle' in sys.argv: which = 'gym_battle'
+        if '--trainer-battle' in sys.argv: which = 'trainer_battle'
+        if '--trainer-victory' in sys.argv: which = 'trainer_victory'
+        if '--capture' in sys.argv or '--capture-fanfare' in sys.argv:
+            which = 'capture_fanfare'
         if '--victory' in sys.argv: which = 'victory'
         print(f"Reproduciendo {which} (Ctrl+C para parar)...")
         p.play_music(which)
+        backend = "stream gapless" if p.music_stream is not None else "afplay fallback"
+        print(f"Backend: {backend}")
         try:
             time.sleep(60)
         except KeyboardInterrupt:
